@@ -426,5 +426,6 @@ EmployeeManagement/
 
 ## AI usage
 
-See [`ai-usage/README.md`](ai-usage/README.md) for the full prompt, how AI was used, which parts
-were AI-assisted, and the tools/skills involved.
+See [`ai-usage/README.md`](ai-usage/README.md) for the summary, [`ai-usage/transcript.md`](ai-usage/transcript.md)
+for the exported full prompt/chat sessions, and [`ai-usage/approach.md`](ai-usage/approach.md) for
+how AI was used, which parts were AI-assisted, and the tools/skills involved.

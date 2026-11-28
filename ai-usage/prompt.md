@@ -1,10 +1,11 @@
 # Task brief
 
 > **Note on the source of this brief.** The assessment was supplied as a PDF attachment and as
-> pasted text in the working session. The PDF could not be opened by the model (no PDF input
-> support), so the pasted text was treated as the authoritative specification. The text below is a
-> faithful summary of that brief, not a verbatim quotation; the original document should be
-> considered the source of record.
+> pasted text in the working session. The original agent could not open the PDF, so the pasted text
+> was treated as the authoritative specification. During the independent review the PDF was
+> successfully extracted with `pdftotext` and found consistent with that text. The full original
+> prompt is reproduced verbatim in [`transcript.md`](transcript.md); the text below is a faithful
+> summary, and the original document remains the source of record.
 
 ## Objective
 

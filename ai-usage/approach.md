@@ -1,11 +1,14 @@
 # Approach, AI-assisted work and tooling
 
-## Transcript limitation
+## Transcript
 
-The working session transcript is **not reproduced verbatim** here. It is a long, tool-heavy
-session (builds, test runs, HTTP probes, browser checks) and the full log contains a large amount
-of compiler and server output that would obscure the decisions. What follows is an accurate,
-reviewable account of the process and its outcome. Every behavioural claim in the main README was
+The exported OpenCode sessions are attached as [`transcript.md`](transcript.md). It contains the
+full user prompt, assistant replies, reasoning, tool calls and tool outputs for both the initial
+build session and the continued session (including follow-up questions and the independent
+review). No share link was created for these sessions, so the export itself is the transcript.
+
+The summary below is provided for orientation only; the transcript is the source of record for
+what was actually generated and executed. Every behavioural claim in the main README was
 re-verified against the final code and a running instance; anything not verified is labelled as
 such.
 
@@ -58,6 +61,13 @@ Verification was not a formality; it caught real defects that were then fixed an
    entry so the UI can highlight the email field.
 4. **Test harness quoting.** PowerShell mangled JSON in `curl` bodies; requests were moved to
    `--data-binary "@file.json"` for reliable payloads.
+5. **Model-binding errors used the wrong media type.** A malformed JSON body produced a valid
+   RFC 7807 payload but `application/json` unless the caller sent `Accept: application/problem+json`.
+   Fixed by setting `ContentType` explicitly on the `BadRequestObjectResult`.
+6. **AI transcript was missing.** The brief requires the full prompt or chat session in `/ai-usage`;
+   the exported OpenCode sessions are now committed as `transcript.md`.
+7. **Client validation was weaker than server validation.** Job title/department length and the
+   salary upper bound were not checked in the form; they now mirror the API rules.
 
 ## Tools and skills used
 
@@ -84,3 +94,6 @@ Verification was not a formality; it caught real defects that were then fixed an
   `201 → 200 → 204 → 404` all verified.
 - Browser — employee list renders live data; payslip totals match the API; inactive and duplicate
   errors render correctly; create and delete flows complete end to end.
+- Independent review — builds, tests, lint and live API probes were re-run against the final code;
+  the assessment PDF was extracted with `pdftotext` and checked against the pasted brief. The
+  browser flows were verified in the original session and were not repeated during that review.
