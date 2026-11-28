@@ -58,9 +58,12 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
         };
         problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
 
-        return new BadRequestObjectResult(problem)
+        // JsonResult fixes the media type regardless of the caller's Accept header. Its executor
+        // serialises the runtime value type, so ValidationProblemDetails keeps its "errors" map.
+        return new JsonResult(problem)
         {
-            ContentTypes = { "application/problem+json" }
+            StatusCode = StatusCodes.Status400BadRequest,
+            ContentType = "application/problem+json"
         };
     };
 });

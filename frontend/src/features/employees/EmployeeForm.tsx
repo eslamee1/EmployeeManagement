@@ -71,10 +71,14 @@ export function EmployeeForm({ employee, departments, onSaved, onCancel }: Emplo
 
     if (!form.jobTitle.trim()) {
       errors.jobtitle = 'Job title is required.';
+    } else if (form.jobTitle.trim().length > 100) {
+      errors.jobtitle = 'Job title must not exceed 100 characters.';
     }
 
     if (!form.department.trim()) {
       errors.department = 'Department is required.';
+    } else if (form.department.trim().length > 100) {
+      errors.department = 'Department must not exceed 100 characters.';
     }
 
     if (!form.hireDate) {
@@ -89,6 +93,8 @@ export function EmployeeForm({ employee, departments, onSaved, onCancel }: Emplo
       errors.basemonthlysalary = 'Enter a positive amount with at most two decimals.';
     } else if (Number(form.baseMonthlySalary) <= 0) {
       errors.basemonthlysalary = 'Base monthly salary must be greater than zero.';
+    } else if (Number(form.baseMonthlySalary) > 1_000_000_000) {
+      errors.basemonthlysalary = 'Base monthly salary must not exceed 1,000,000,000.';
     }
 
     return errors;
