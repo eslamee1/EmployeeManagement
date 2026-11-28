@@ -1,5 +1,9 @@
 # Employee Management & Payroll
 
+[![CI](https://github.com/eslamee1/EmployeeManagement/actions/workflows/ci.yml/badge.svg)](https://github.com/eslamee1/EmployeeManagement/actions/workflows/ci.yml)
+
+Repository: <https://github.com/eslamee1/EmployeeManagement>
+
 A full-stack employee management and monthly payroll application built for the 2026 engineering
 assessment: an ASP.NET Core Web API with SQL Server + EF Core on the backend, and a React +
 TypeScript dashboard on the frontend.
