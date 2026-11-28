@@ -400,10 +400,13 @@ EmployeeManagement/
 3. **Tax brackets are monthly**, applied to one month's taxable income, not annualised.
 4. **"Today" for the hire-date rule is the server's local date**, injected through `IClock` so it
    is deterministic in tests.
-5. **Currency is a single, unspecified unit.** Amounts are formatted with two decimals and a
+5. **Case-insensitive name search relies on the database collation.** The default SQL Server
+   installation is case-insensitive; a case-sensitive collation would need `LOWER()` or an explicit
+   CI collation in `EmployeeRepository.GetPagedAsync`.
+6. **Currency is a single, unspecified unit.** Amounts are formatted with two decimals and a
    thousands separator; no currency symbol is assumed.
-6. **Employees are hard-deleted.** There is no soft-delete or audit trail.
-7. **A payslip is computed from the employee's current salary**; there is no salary history or
+7. **Employees are hard-deleted.** There is no soft-delete or audit trail.
+8. **A payslip is computed from the employee's current salary**; there is no salary history or
    effective-dated compensation.
 
 ---
