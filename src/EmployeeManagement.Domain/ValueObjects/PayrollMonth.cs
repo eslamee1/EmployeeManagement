@@ -2,9 +2,6 @@ using EmployeeManagement.Domain.Exceptions;
 
 namespace EmployeeManagement.Domain.ValueObjects;
 
-/// <summary>
-/// A calendar month used as the payroll period. Always normalised to <c>yyyy-MM</c>.
-/// </summary>
 public readonly record struct PayrollMonth : IComparable<PayrollMonth>
 {
     public int Year { get; }
@@ -40,7 +37,6 @@ public readonly record struct PayrollMonth : IComparable<PayrollMonth>
 
         var candidate = value.Trim();
 
-        // Strict shape: exactly yyyy-MM, no extra whitespace or separators.
         if (candidate.Length != 7 || candidate[4] != '-')
         {
             return false;

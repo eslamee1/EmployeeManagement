@@ -5,10 +5,6 @@ using EmployeeManagement.Domain.Interfaces;
 
 namespace EmployeeManagement.UnitTests.Fakes;
 
-/// <summary>
-/// In-memory repository used by unit tests. It mimics the query semantics of the EF Core
-/// implementation (filtering, ordering, paging) without touching a database.
-/// </summary>
 internal sealed class FakeEmployeeRepository : IEmployeeRepository
 {
     private static readonly PropertyInfo IdProperty =

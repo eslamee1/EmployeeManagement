@@ -48,7 +48,7 @@ public sealed class PayrollCalculatorTests
     [Fact]
     public void Progressive_tax_applies_each_rate_only_to_its_own_bracket()
     {
-        // 25,000 taxable: 10,000 @ 0% + 10,000 @ 10% + 5,000 @ 20% = 2,000.
+
         var configuration = TestPayroll.Standard(
             insuranceRate: 0m,
             allowances: Array.Empty<PayrollComponent>(),
@@ -110,7 +110,6 @@ public sealed class PayrollCalculatorTests
     {
         var payslip = Calculate(TestEmployees.Create(baseSalary: 19_999.99m), IsolatedConfiguration());
 
-        // 9,999.99 * 10% = 999.999 -> 1,000.00 after half-away-from-zero rounding.
         Assert.Equal(1_000m, payslip.TotalIncomeTax);
     }
 
@@ -119,7 +118,6 @@ public sealed class PayrollCalculatorTests
     {
         var payslip = Calculate(TestEmployees.Create(baseSalary: 20_000.01m), IsolatedConfiguration());
 
-        // 1,000 + 0.01 * 20% = 1,000.002 -> 1,000.00.
         Assert.Equal(1_000m, payslip.TotalIncomeTax);
     }
 
@@ -128,7 +126,6 @@ public sealed class PayrollCalculatorTests
     {
         var payslip = Calculate(TestEmployees.Create(baseSalary: 50_000m), IsolatedConfiguration());
 
-        // 0 + 1,000 + 30,000 * 20% = 7,000.
         Assert.Equal(7_000m, payslip.TotalIncomeTax);
     }
 
@@ -147,7 +144,6 @@ public sealed class PayrollCalculatorTests
 
         var payslip = Calculate(TestEmployees.Create(baseSalary: 30_000m), configuration);
 
-        // 0 + 250 + 750 + 2,500 + 1,750 = 5,250.
         Assert.Equal(5_250m, payslip.TotalIncomeTax);
         Assert.Equal(5, payslip.TaxBreakdown.Count);
     }
@@ -181,7 +177,6 @@ public sealed class PayrollCalculatorTests
 
         var payslip = Calculate(TestEmployees.Create(baseSalary: 30_000m), configuration);
 
-        // 30,000 * 11% = 3,300 -> capped at 2,500.
         Assert.Equal(2_500m, payslip.SocialInsurance);
         Assert.True(payslip.InsuranceCapReached);
     }
@@ -243,7 +238,6 @@ public sealed class PayrollCalculatorTests
     {
         var payslip = Calculate(TestEmployees.Create(baseSalary: 20_000m), TestPayroll.Standard());
 
-        // Gross 23,700 - tax 1,740 - insurance 2,200 - other 500 = 19,260.
         Assert.Equal(23_700m, payslip.GrossSalary);
         Assert.Equal(1_740m, payslip.TotalIncomeTax);
         Assert.Equal(2_200m, payslip.SocialInsurance);
@@ -263,7 +257,6 @@ public sealed class PayrollCalculatorTests
 
         var payslip = Calculate(TestEmployees.Create(baseSalary: 10_000.01m), configuration);
 
-        // 0.01 * 50% = 0.005 -> 0.01 (banker's rounding would give 0.00).
         Assert.Equal(0.01m, payslip.TotalIncomeTax);
         Assert.Equal(10_000.00m, payslip.NetSalary);
     }
@@ -325,7 +318,7 @@ public sealed class PayrollCalculatorTests
     [Fact]
     public void Calculator_does_not_require_a_database_or_clock()
     {
-        // Compile-time proof: the calculator is a static, side-effect-free function.
+
         var payslip = PayrollCalculator.Calculate(
             TestEmployees.Create(baseSalary: 1_000m),
             March2026,

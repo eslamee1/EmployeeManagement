@@ -1,3 +1,4 @@
+using EmployeeManagement.Application.Auth;
 using EmployeeManagement.Application.Employees;
 using EmployeeManagement.Application.Interfaces;
 using EmployeeManagement.Application.Payroll;
@@ -13,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<EmployeeValidator>();
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IPayrollService, PayrollService>();
+        services.AddScoped<IAuthService, AuthService>();
 
         return services;
     }

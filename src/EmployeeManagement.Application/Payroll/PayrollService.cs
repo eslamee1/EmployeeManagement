@@ -6,10 +6,6 @@ using EmployeeManagement.Domain.ValueObjects;
 
 namespace EmployeeManagement.Application.Payroll;
 
-/// <summary>
-/// Orchestrates payslip generation: validates the period, loads the employee, enforces the
-/// inactive-employee rule, then delegates the arithmetic to <see cref="PayrollCalculator"/>.
-/// </summary>
 public sealed class PayrollService : IPayrollService
 {
     private readonly IEmployeeRepository _repository;

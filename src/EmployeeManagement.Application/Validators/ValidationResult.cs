@@ -1,9 +1,5 @@
 namespace EmployeeManagement.Application.Validators;
 
-/// <summary>
-/// Accumulates field-level validation messages keyed by the request property name,
-/// so the API can emit an RFC 7807 <c>errors</c> dictionary that the UI maps to inputs.
-/// </summary>
 public sealed class ValidationResult
 {
     private readonly Dictionary<string, List<string>> _errors = new(StringComparer.OrdinalIgnoreCase);

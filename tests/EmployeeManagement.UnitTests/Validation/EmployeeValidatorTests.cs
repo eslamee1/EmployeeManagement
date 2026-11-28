@@ -41,9 +41,77 @@ public sealed class EmployeeValidatorTests
     [Fact]
     public void Full_name_of_exactly_100_characters_is_accepted()
     {
-        var result = Validate(ValidRequest() with { FullName = new string('a', 100) });
+        var result = Validate(ValidRequest() with { FullName = "Jane " + new string('a', 95) });
 
         Assert.True(result.IsValid);
+    }
+
+    [Theory]
+    [InlineData("Al")]
+    [InlineData("A")]
+    public void Full_name_shorter_than_three_characters_is_rejected(string fullName)
+    {
+        var result = Validate(ValidRequest() with { FullName = fullName });
+
+        AssertHasError(result, nameof(EmployeeRequest.FullName));
+    }
+
+    [Fact]
+    public void Single_word_full_name_is_rejected()
+    {
+        var result = Validate(ValidRequest() with { FullName = "Cher" });
+
+        AssertHasError(result, nameof(EmployeeRequest.FullName));
+    }
+
+    [Fact]
+    public void Full_name_with_digits_is_rejected()
+    {
+        var result = Validate(ValidRequest() with { FullName = "Jane Doe2" });
+
+        AssertHasError(result, nameof(EmployeeRequest.FullName));
+    }
+
+    [Theory]
+    [InlineData("Anne-Marie O'Neill")]
+    [InlineData("Jana Novák")]
+    public void Full_name_with_hyphen_apostrophe_or_diacritics_is_accepted(string fullName)
+    {
+        var result = Validate(ValidRequest() with { FullName = fullName });
+
+        Assert.True(result.IsValid);
+    }
+
+    [Fact]
+    public void Job_title_shorter_than_two_characters_is_rejected()
+    {
+        var result = Validate(ValidRequest() with { JobTitle = "X" });
+
+        AssertHasError(result, nameof(EmployeeRequest.JobTitle));
+    }
+
+    [Fact]
+    public void Department_shorter_than_two_characters_is_rejected()
+    {
+        var result = Validate(ValidRequest() with { Department = "R" });
+
+        AssertHasError(result, nameof(EmployeeRequest.Department));
+    }
+
+    [Fact]
+    public void Hire_date_before_1900_is_rejected()
+    {
+        var result = Validate(ValidRequest() with { HireDate = new DateOnly(1899, 12, 31) });
+
+        AssertHasError(result, nameof(EmployeeRequest.HireDate));
+    }
+
+    [Fact]
+    public void Email_with_consecutive_dots_is_rejected()
+    {
+        var result = Validate(ValidRequest() with { Email = "jane..doe@example.com" });
+
+        AssertHasError(result, nameof(EmployeeRequest.Email));
     }
 
     [Theory]

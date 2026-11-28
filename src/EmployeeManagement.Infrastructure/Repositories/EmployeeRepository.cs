@@ -35,7 +35,7 @@ public sealed class EmployeeRepository : IEmployeeRepository
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            // SQL Server's default case-insensitive collation makes this a case-insensitive LIKE.
+
             query = query.Where(employee => employee.FullName.Contains(search));
         }
 
@@ -51,7 +51,6 @@ public sealed class EmployeeRepository : IEmployeeRepository
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        // Skip/Take are translated to OFFSET/FETCH, so only the requested page leaves the database.
         var items = await query
             .OrderBy(employee => employee.FullName)
             .ThenBy(employee => employee.Id)
@@ -94,8 +93,7 @@ public sealed class EmployeeRepository : IEmployeeRepository
         }
         catch (DbUpdateException exception) when (IsUniqueViolation(exception))
         {
-            // A concurrent request inserted the same email between our pre-check and the save.
-            // The unique index is the real guard; translate it into a business error.
+
             var email = _context.ChangeTracker
                 .Entries<Employee>()
                 .Select(entry => entry.Entity.Email)

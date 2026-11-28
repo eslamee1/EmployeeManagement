@@ -12,7 +12,6 @@ public sealed record EmployeeDto(
     decimal BaseMonthlySalary,
     EmployeeStatus Status);
 
-/// <summary>Payload for both create and update: the editable fields are identical.</summary>
 public sealed record EmployeeRequest(
     string FullName,
     string Email,

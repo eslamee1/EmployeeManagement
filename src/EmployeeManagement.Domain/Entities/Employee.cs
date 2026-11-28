@@ -2,10 +2,6 @@
 
 namespace EmployeeManagement.Domain.Entities;
 
-/// <summary>
-/// Core aggregate representing an employee.
-/// Pure domain object: no EF Core, ASP.NET Core or React dependencies.
-/// </summary>
 public sealed class Employee
 {
     public int Id { get; private set; }
@@ -30,7 +26,6 @@ public sealed class Employee
 
     public bool IsActive => Status == EmployeeStatus.Active;
 
-    // Required by EF Core materialisation.
     private Employee()
     {
     }

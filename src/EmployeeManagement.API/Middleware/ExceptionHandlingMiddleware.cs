@@ -4,10 +4,6 @@ using Microsoft.EntityFrameworkCore;
 
 namespace EmployeeManagement.API.Middleware;
 
-/// <summary>
-/// Single place that turns exceptions into RFC 7807 Problem Details responses.
-/// Controllers therefore contain no try/catch blocks and never leak stack traces or SQL errors.
-/// </summary>
 public sealed class ExceptionHandlingMiddleware
 {
     private readonly RequestDelegate _next;
@@ -27,7 +23,7 @@ public sealed class ExceptionHandlingMiddleware
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
         {
-            // The client went away; nothing useful to write.
+
         }
         catch (Exception exception)
         {
@@ -60,7 +56,6 @@ public sealed class ExceptionHandlingMiddleware
         context.Response.StatusCode = problem.Status!.Value;
         context.Response.ContentType = "application/problem+json";
 
-        // Serialize with the concrete type so ValidationProblemDetails keeps its "errors" field.
         if (problem is ValidationProblemDetails validationProblem)
         {
             await context.Response.WriteAsJsonAsync(
@@ -85,7 +80,7 @@ public sealed class ExceptionHandlingMiddleware
 
         if (exception is DuplicateEmailException duplicateEmail)
         {
-            // 409 Conflict, but still carry the field hint so the UI can highlight the email input.
+
             problem = new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
@@ -109,6 +104,13 @@ public sealed class ExceptionHandlingMiddleware
                 Detail = "See the errors field for details."
             },
 
+            UnauthorizedException unauthorized => new ProblemDetails
+            {
+                Status = StatusCodes.Status401Unauthorized,
+                Title = "Authentication failed.",
+                Detail = unauthorized.Message
+            },
+
             EmployeeNotFoundException notFound => new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
@@ -127,7 +129,7 @@ public sealed class ExceptionHandlingMiddleware
             {
                 Status = StatusCodes.Status500InternalServerError,
                 Title = "Payroll configuration is invalid.",
-                // Configuration errors are safe to surface to operators and help diagnose the problem.
+
                 Detail = configuration.Message
             },
 

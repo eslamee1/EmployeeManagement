@@ -1,9 +1,5 @@
 ﻿namespace EmployeeManagement.Application.DTOs;
 
-/// <summary>
-/// The full, itemised result of one payroll run. Amounts are already rounded to two decimals
-/// and reconcile exactly: Net = Gross - IncomeTax - SocialInsurance - OtherDeductions.
-/// </summary>
 public sealed record PayslipDto(
     int EmployeeId,
     string EmployeeName,

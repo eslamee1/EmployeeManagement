@@ -5,6 +5,7 @@ using EmployeeManagement.Domain.Entities;
 using EmployeeManagement.Domain.Enums;
 using EmployeeManagement.Domain.Exceptions;
 using EmployeeManagement.Domain.Interfaces;
+using Microsoft.Extensions.Logging;
 
 namespace EmployeeManagement.Application.Employees;
 
@@ -13,19 +14,25 @@ public sealed class EmployeeService : IEmployeeService
     private readonly IEmployeeRepository _repository;
     private readonly EmployeeValidator _validator;
     private readonly IClock _clock;
+    private readonly ILogger<EmployeeService> _logger;
 
-    public EmployeeService(IEmployeeRepository repository, EmployeeValidator validator, IClock clock)
+    public EmployeeService(
+        IEmployeeRepository repository,
+        EmployeeValidator validator,
+        IClock clock,
+        ILogger<EmployeeService> logger)
     {
         _repository = repository;
         _validator = validator;
         _clock = clock;
+        _logger = logger;
     }
 
     public async Task<PagedResult<EmployeeDto>> GetEmployeesAsync(
         EmployeeQuery query,
         CancellationToken cancellationToken = default)
     {
-        ValidatePagination(query.PageNumber, query.PageSize, query.Status);
+        ValidateQuery(query);
 
         var (items, totalCount) = await _repository.GetPagedAsync(
             query.PageNumber,
@@ -69,6 +76,12 @@ public sealed class EmployeeService : IEmployeeService
         await _repository.AddAsync(employee, cancellationToken);
         await _repository.SaveChangesAsync(cancellationToken);
 
+        _logger.LogInformation(
+            "Employee created with {EmployeeId}, email {Email} and department {Department}.",
+            employee.Id,
+            employee.Email,
+            employee.Department);
+
         return Map(employee);
     }
 
@@ -96,6 +109,8 @@ public sealed class EmployeeService : IEmployeeService
         await _repository.UpdateAsync(employee, cancellationToken);
         await _repository.SaveChangesAsync(cancellationToken);
 
+        _logger.LogInformation("Employee {EmployeeId} was updated.", id);
+
         return Map(employee);
     }
 
@@ -106,28 +121,40 @@ public sealed class EmployeeService : IEmployeeService
 
         await _repository.DeleteAsync(employee, cancellationToken);
         await _repository.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Employee {EmployeeId} was deleted.", id);
     }
 
     public Task<IReadOnlyList<string>> GetDepartmentsAsync(CancellationToken cancellationToken = default)
         => _repository.GetDistinctDepartmentsAsync(cancellationToken);
 
-    private static void ValidatePagination(int pageNumber, int pageSize, EmployeeStatus? status)
+    private static void ValidateQuery(EmployeeQuery query)
     {
         var errors = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
 
-        if (pageNumber < 1)
+        if (query.PageNumber < 1)
         {
             errors["pageNumber"] = new[] { "Page number must be 1 or greater." };
         }
 
-        if (pageSize < 1 || pageSize > EmployeeQuery.MaxPageSize)
+        if (query.PageSize < 1 || query.PageSize > EmployeeQuery.MaxPageSize)
         {
             errors["pageSize"] = new[] { $"Page size must be between 1 and {EmployeeQuery.MaxPageSize}." };
         }
 
-        if (status.HasValue && !Enum.IsDefined(status.Value))
+        if (query.Status.HasValue && !Enum.IsDefined(query.Status.Value))
         {
             errors["status"] = new[] { "Status must be Active or Inactive." };
+        }
+
+        if (query.Search?.Trim().Length > EmployeeValidator.MaxFullNameLength)
+        {
+            errors["search"] = new[] { $"Search must not exceed {EmployeeValidator.MaxFullNameLength} characters." };
+        }
+
+        if (query.Department?.Trim().Length > EmployeeValidator.MaxDepartmentLength)
+        {
+            errors["department"] = new[] { $"Department must not exceed {EmployeeValidator.MaxDepartmentLength} characters." };
         }
 
         if (errors.Count > 0)

@@ -24,10 +24,6 @@ internal static class TestPayroll
     public const decimal HousingAllowance = 2500m;
     public const decimal LoanDeduction = 500m;
 
-    /// <summary>
-    /// Mirrors the sample configuration in appsettings.json:
-    /// 0% up to 10,000; 10% from 10,000 to 20,000; 20% above 20,000.
-    /// </summary>
     public static PayrollConfiguration Standard(
         decimal insuranceRate = 0.11m,
         decimal? insuranceCap = 2500m,

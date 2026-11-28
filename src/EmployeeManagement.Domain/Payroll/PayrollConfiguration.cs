@@ -2,10 +2,6 @@ using EmployeeManagement.Domain.Exceptions;
 
 namespace EmployeeManagement.Domain.Payroll;
 
-/// <summary>
-/// The complete, validated set of parameters that drive a payroll run.
-/// Instances come from configuration (appsettings / environment), never from hardcoded logic.
-/// </summary>
 public sealed record PayrollConfiguration(
     IReadOnlyList<TaxBracket> TaxBrackets,
     decimal InsuranceRate,
@@ -13,11 +9,7 @@ public sealed record PayrollConfiguration(
     IReadOnlyList<PayrollComponent> Allowances,
     IReadOnlyList<PayrollComponent> OtherDeductions)
 {
-    /// <summary>
-    /// Fails fast with a descriptive business error when the configuration cannot produce a
-    /// meaningful payslip. Called before every calculation so bad configuration never
-    /// silently produces a wrong salary.
-    /// </summary>
+
     public void Validate()
     {
         ValidateBrackets(TaxBrackets);

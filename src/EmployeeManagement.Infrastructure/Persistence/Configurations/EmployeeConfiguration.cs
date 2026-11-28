@@ -25,8 +25,6 @@ public sealed class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             .HasMaxLength(254)
             .IsRequired();
 
-        // Emails are stored normalised (trimmed, lower-case), so a plain unique index is enough
-        // to enforce uniqueness even when two requests race each other.
         builder.HasIndex(employee => employee.Email)
             .IsUnique()
             .HasDatabaseName("UX_Employees_Email");

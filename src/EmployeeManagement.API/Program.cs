@@ -1,24 +1,51 @@
 using System.Reflection;
+using System.Text;
 using System.Text.Json.Serialization;
 using EmployeeManagement.API.Middleware;
 using EmployeeManagement.Application;
+using EmployeeManagement.Application.Auth;
 using EmployeeManagement.Application.Configuration;
 using EmployeeManagement.Application.Interfaces;
+using EmployeeManagement.Domain.Enums;
 using EmployeeManagement.Infrastructure;
 using EmployeeManagement.Infrastructure.Configuration;
+using EmployeeManagement.Infrastructure.Health;
 using EmployeeManagement.Infrastructure.Persistence;
+using EmployeeManagement.API.Swagger;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Serilog;
+using Serilog.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// --- Composition root -------------------------------------------------------
-builder.Services.AddApplication();
-builder.Services.AddInfrastructure(ResolveConnectionString(builder.Configuration));
+var minimumLevel = Enum.TryParse<LogEventLevel>(
+    builder.Configuration["Logging:MinimumLevel"],
+    ignoreCase: true,
+    out var parsedLevel)
+    ? parsedLevel
+    : LogEventLevel.Information;
 
-// Payroll parameters are deployment configuration, not code. They are bound once and validated
-// at startup so a typo can never produce a wrong salary at request time.
+Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Is(minimumLevel)
+    .Enrich.FromLogContext()
+    .Enrich.WithProperty("Application", "EmployeeManagement")
+    .WriteTo.Console(
+        outputTemplate: "[{Timestamp:o} {Level:u3}] {Message:lj} {Properties:j}{NewLine}{Exception}")
+    .CreateLogger();
+
+builder.Host.UseSerilog();
+
+var authOptions = builder.Configuration
+    .GetSection(AuthOptions.SectionName)
+    .Get<AuthOptions>() ?? new AuthOptions();
+
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(ResolveConnectionString(builder.Configuration), authOptions);
+
 var payrollOptions = builder.Configuration
     .GetSection(PayrollOptions.SectionName)
     .Get<PayrollOptions>() ?? new PayrollOptions();
@@ -27,16 +54,34 @@ builder.Services.AddSingleton(payrollOptions);
 builder.Services.AddSingleton<IPayrollConfigurationProvider, PayrollConfigurationProvider>();
 
 builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = authOptions.Issuer,
+            ValidateAudience = true,
+            ValidAudience = authOptions.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(authOptions.Key)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.Zero,
+            RoleClaimType = System.Security.Claims.ClaimTypes.Role
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+builder.Services
     .AddControllers()
     .AddJsonOptions(options =>
     {
-        // Enums travel as names ("Active"), never as opaque numbers.
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(allowIntegerValues: false));
     });
 
 builder.Services.Configure<ApiBehaviorOptions>(options =>
 {
-    // Model-binding failures use the same RFC 7807 shape as business validation failures.
     options.InvalidModelStateResponseFactory = context =>
     {
         var errors = context.ModelState
@@ -58,8 +103,6 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
         };
         problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
 
-        // JsonResult fixes the media type regardless of the caller's Accept header. Its executor
-        // serialises the runtime value type, so ValidationProblemDetails keeps its "errors" map.
         return new JsonResult(problem)
         {
             StatusCode = StatusCodes.Status400BadRequest,
@@ -76,10 +119,21 @@ builder.Services.AddSwaggerGen(options =>
         Title = "Employee Management & Payroll API",
         Version = "v1",
         Description =
-            "Employee CRUD with server-side validation, pagination and filtering, plus monthly " +
-            "payslip generation with configurable progressive tax brackets and social insurance. " +
-            "Errors follow RFC 7807 Problem Details."
+            "Employee CRUD with server-side validation, JWT role-based authorization, pagination " +
+            "and monthly payslips. Errors follow RFC 7807 Problem Details."
     });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Copy the token returned by POST /api/auth/login."
+    });
+
+    options.OperationFilter<BearerSecurityOperationFilter>();
 
     var xmlFile = $"{Assembly.GetExecutingAssembly().GetName().Name}.xml";
     var xmlPath = Path.Combine(AppContext.BaseDirectory, xmlFile);
@@ -98,16 +152,14 @@ builder.Services.AddCors(options =>
         .AllowAnyMethod());
 });
 
-builder.Services.AddHealthChecks();
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
 
 var app = builder.Build();
 
-// --- Startup checks ---------------------------------------------------------
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
-    // Fail fast on invalid payroll configuration: an invalid payslip is worse than a down API.
     scope.ServiceProvider.GetRequiredService<IPayrollConfigurationProvider>()
         .GetConfiguration()
         .Validate();
@@ -122,12 +174,23 @@ await using (var scope = app.Services.CreateAsyncScope())
             await DbSeeder.SeedAsync(dbContext, logger);
         }
 
-        logger.LogInformation("Database migrated and ready.");
+        logger.LogInformation("Database migration completed at {StartedAt}.", DateTime.UtcNow);
     }
 }
 
-// --- Pipeline ---------------------------------------------------------------
 app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+app.UseSerilogRequestLogging(options =>
+{
+    options.MessageTemplate = "HTTP {RequestMethod} {RequestPath} responded {StatusCode} in {Elapsed:0.0000} ms";
+    options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+    {
+        diagnosticContext.Set(
+            "UserId",
+            httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "anonymous");
+        diagnosticContext.Set("ClientIp", httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown");
+    };
+});
 
 app.UseSwagger();
 app.UseSwaggerUI(options =>
@@ -137,6 +200,10 @@ app.UseSwaggerUI(options =>
 });
 
 app.UseCors("Frontend");
+app.UseMiddleware<ProblemStatusMiddleware>();
+app.UseAuthentication();
+app.UseAuthorization();
+
 app.MapControllers();
 app.MapHealthChecks("/health");
 
@@ -150,5 +217,4 @@ static string ResolveConnectionString(IConfiguration configuration)
                "or configure ConnectionStrings:DefaultConnection in appsettings.");
 }
 
-// Exposes the implicit Program class to integration tests if they are added later.
 public partial class Program;

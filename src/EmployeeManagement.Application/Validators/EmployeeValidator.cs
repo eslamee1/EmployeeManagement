@@ -1,23 +1,33 @@
 ﻿using System.Net.Mail;
+using System.Text.RegularExpressions;
 using EmployeeManagement.Application.DTOs;
 using EmployeeManagement.Domain.Enums;
 using EmployeeManagement.Domain.Interfaces;
 
 namespace EmployeeManagement.Application.Validators;
 
-/// <summary>
-/// Pure request validation for employee create/update. The client validates too, but the API
-/// never trusts it: every field rule is re-checked here before anything is persisted.
-/// Uniqueness is a persistence concern and is enforced by <c>EmployeeService</c> (409 Conflict)
-/// plus the database unique index, which closes the race-condition window.
-/// </summary>
 public sealed class EmployeeValidator
 {
     public const int MaxFullNameLength = 100;
+    public const int MinFullNameLength = 3;
     public const int MaxJobTitleLength = 100;
+    public const int MinJobTitleLength = 2;
     public const int MaxDepartmentLength = 100;
+    public const int MinDepartmentLength = 2;
     public const int MaxEmailLength = 254;
     public const decimal MaxMonthlySalary = 1_000_000_000m;
+
+    private static readonly Regex FullNamePattern = new(
+        @"^[\p{L}][\p{L}'\-]*(?: [\p{L}][\p{L}'\-]*)+$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex JobTitlePattern = new(
+        @"^[\p{L}\p{N}&.,/+\-][\p{L}\p{N}&.,/+\- ]*$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+    private static readonly Regex DepartmentPattern = new(
+        @"^[\p{L}][\p{L}&'\- ]*$",
+        RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private readonly IClock _clock;
 
@@ -51,11 +61,26 @@ public sealed class EmployeeValidator
             return;
         }
 
-        if (fullName.Trim().Length > MaxFullNameLength)
+        var trimmed = fullName.Trim();
+
+        if (trimmed.Length < MinFullNameLength)
+        {
+            result.AddError(
+                nameof(EmployeeRequest.FullName),
+                $"Full name must contain at least {MinFullNameLength} characters.");
+        }
+        else if (trimmed.Length > MaxFullNameLength)
         {
             result.AddError(
                 nameof(EmployeeRequest.FullName),
                 $"Full name must not exceed {MaxFullNameLength} characters.");
+        }
+
+        if (!FullNamePattern.IsMatch(trimmed))
+        {
+            result.AddError(
+                nameof(EmployeeRequest.FullName),
+                "Full name must contain at least two words of letters, separated by a single space.");
         }
     }
 
@@ -89,9 +114,26 @@ public sealed class EmployeeValidator
             return;
         }
 
-        if (jobTitle.Trim().Length > MaxJobTitleLength)
+        var trimmed = jobTitle.Trim();
+
+        if (trimmed.Length < MinJobTitleLength)
         {
-            result.AddError(nameof(EmployeeRequest.JobTitle), $"Job title must not exceed {MaxJobTitleLength} characters.");
+            result.AddError(
+                nameof(EmployeeRequest.JobTitle),
+                $"Job title must contain at least {MinJobTitleLength} characters.");
+        }
+        else if (trimmed.Length > MaxJobTitleLength)
+        {
+            result.AddError(
+                nameof(EmployeeRequest.JobTitle),
+                $"Job title must not exceed {MaxJobTitleLength} characters.");
+        }
+
+        if (!JobTitlePattern.IsMatch(trimmed))
+        {
+            result.AddError(
+                nameof(EmployeeRequest.JobTitle),
+                "Job title contains unsupported characters.");
         }
     }
 
@@ -103,9 +145,26 @@ public sealed class EmployeeValidator
             return;
         }
 
-        if (department.Trim().Length > MaxDepartmentLength)
+        var trimmed = department.Trim();
+
+        if (trimmed.Length < MinDepartmentLength)
         {
-            result.AddError(nameof(EmployeeRequest.Department), $"Department must not exceed {MaxDepartmentLength} characters.");
+            result.AddError(
+                nameof(EmployeeRequest.Department),
+                $"Department must contain at least {MinDepartmentLength} characters.");
+        }
+        else if (trimmed.Length > MaxDepartmentLength)
+        {
+            result.AddError(
+                nameof(EmployeeRequest.Department),
+                $"Department must not exceed {MaxDepartmentLength} characters.");
+        }
+
+        if (!DepartmentPattern.IsMatch(trimmed))
+        {
+            result.AddError(
+                nameof(EmployeeRequest.Department),
+                "Department contains unsupported characters.");
         }
     }
 
@@ -117,11 +176,14 @@ public sealed class EmployeeValidator
             return;
         }
 
-        // The server's local calendar date (via IClock) is the single definition of "today",
-        // so the rule is deterministic in tests and consistent across requests.
         if (hireDate > _clock.Today)
         {
             result.AddError(nameof(EmployeeRequest.HireDate), "Hire date cannot be in the future.");
+        }
+
+        if (hireDate < new DateOnly(1900, 1, 1))
+        {
+            result.AddError(nameof(EmployeeRequest.HireDate), "Hire date cannot be before 1900-01-01.");
         }
     }
 
@@ -158,9 +220,7 @@ public sealed class EmployeeValidator
 
     private static bool IsValidEmail(string email)
     {
-        // MailAddress rejects the common bad cases without a regex, and requiring
-        // Address == input rejects "Name <mail@example.com>" display strings.
-        if (email.Any(char.IsWhiteSpace))
+        if (email.Any(char.IsWhiteSpace) || email.Contains("..", StringComparison.Ordinal))
         {
             return false;
         }

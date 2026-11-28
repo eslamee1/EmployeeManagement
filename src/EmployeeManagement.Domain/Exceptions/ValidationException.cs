@@ -1,8 +1,5 @@
 ﻿namespace EmployeeManagement.Domain.Exceptions;
 
-/// <summary>
-/// Carries one or more field-level validation failures raised by application-layer validators.
-/// </summary>
 public sealed class ValidationException : DomainException
 {
     public IReadOnlyDictionary<string, string[]> Errors { get; }

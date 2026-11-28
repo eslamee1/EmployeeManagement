@@ -5,10 +5,6 @@ using Microsoft.Extensions.Logging;
 
 namespace EmployeeManagement.Infrastructure.Persistence;
 
-/// <summary>
-/// Idempotent development seed data. Departments are a field on the employee, so seeding
-/// employees also seeds the department filter list.
-/// </summary>
 public static class DbSeeder
 {
     public static async Task SeedAsync(AppDbContext context, ILogger logger, CancellationToken cancellationToken = default)

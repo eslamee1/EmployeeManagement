@@ -4,6 +4,7 @@ using EmployeeManagement.Application.Validators;
 using EmployeeManagement.Domain.Enums;
 using EmployeeManagement.Domain.Exceptions;
 using EmployeeManagement.UnitTests.Fakes;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace EmployeeManagement.UnitTests.Employees;
@@ -192,7 +193,11 @@ public sealed class EmployeeServiceTests
     private static EmployeeService CreateService(FakeEmployeeRepository repository)
     {
         var clock = new FixedClock(Today);
-        return new EmployeeService(repository, new EmployeeValidator(clock), clock);
+        return new EmployeeService(
+            repository,
+            new EmployeeValidator(clock),
+            clock,
+            NullLogger<EmployeeService>.Instance);
     }
 
     private static EmployeeRequest ValidRequest() => new(
