@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Design tokens
-   ========================================================================== */
+
 :root {
   --bg: #f4f6fb;
   --surface: #ffffff;
@@ -81,9 +79,6 @@ select {
   border: 0;
 }
 
-/* ==========================================================================
-   Shell and sidebar
-   ========================================================================== */
 .app-shell {
   display: flex;
   min-height: 100vh;
@@ -198,9 +193,6 @@ select {
   gap: 20px;
 }
 
-/* ==========================================================================
-   Page header
-   ========================================================================== */
 .page-header {
   display: flex;
   align-items: flex-start;
@@ -229,9 +221,6 @@ select {
   max-width: 640px;
 }
 
-/* ==========================================================================
-   Buttons
-   ========================================================================== */
 .button {
   display: inline-flex;
   align-items: center;
@@ -310,9 +299,6 @@ select {
   color: var(--text);
 }
 
-/* ==========================================================================
-   Toolbar, cards and tables
-   ========================================================================== */
 .toolbar {
   display: flex;
   gap: 12px;
@@ -475,9 +461,6 @@ input[aria-invalid='true'] {
   justify-content: flex-end;
 }
 
-/* ==========================================================================
-   Badges
-   ========================================================================== */
 .badge {
   display: inline-flex;
   align-items: center;
@@ -524,9 +507,6 @@ input[aria-invalid='true'] {
   letter-spacing: 0.04em;
 }
 
-/* ==========================================================================
-   Pagination
-   ========================================================================== */
 .pagination {
   display: flex;
   align-items: center;
@@ -555,9 +535,6 @@ input[aria-invalid='true'] {
   text-align: center;
 }
 
-/* ==========================================================================
-   States
-   ========================================================================== */
 .loading-state {
   display: flex;
   align-items: center;
@@ -642,9 +619,6 @@ input[aria-invalid='true'] {
   opacity: 0.75;
 }
 
-/* ==========================================================================
-   Modal
-   ========================================================================== */
 body.modal-open {
   overflow: hidden;
 }
@@ -696,9 +670,6 @@ body.modal-open {
   padding: 24px;
 }
 
-/* ==========================================================================
-   Forms
-   ========================================================================== */
 .form {
   display: flex;
   flex-direction: column;
@@ -764,9 +735,6 @@ body.modal-open {
   font-size: 13px;
 }
 
-/* ==========================================================================
-   Payroll
-   ========================================================================== */
 .payroll-form {
   display: flex;
   align-items: flex-end;
@@ -1000,9 +968,6 @@ body.modal-open {
   font-size: 12px;
 }
 
-/* ==========================================================================
-   Responsive
-   ========================================================================== */
 @media (max-width: 960px) {
   .sidebar {
     width: 78px;
@@ -1100,4 +1065,95 @@ body.modal-open {
   .pagination {
     justify-content: center;
   }
+}
+
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: radial-gradient(circle at 20% 15%, #1e293b, #0f172a 60%);
+}
+
+.login-card {
+  width: min(100%, 440px);
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.45);
+}
+
+.brand-login {
+  margin-bottom: 28px;
+}
+
+.login-card h1 {
+  font-size: 28px;
+  margin-bottom: 6px;
+}
+
+.login-card .form {
+  margin-top: 24px;
+}
+
+.login-hint {
+  margin-top: 24px;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.login-hint strong {
+  display: block;
+  color: var(--text);
+  margin-bottom: 8px;
+}
+
+.login-hint p {
+  margin-top: 4px;
+}
+
+.login-hint code {
+  color: var(--primary);
+}
+
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+}
+
+.user-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(99, 102, 241, 0.25);
+  color: #c7d2fe;
+  font-weight: 700;
+  font-size: 11px;
+}
+
+.user-name,
+.user-role {
+  display: block;
+}
+
+.user-name {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.user-role {
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.field-hint {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
 }

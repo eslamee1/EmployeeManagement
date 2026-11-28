@@ -1,7 +1,10 @@
 import { NavLink, Outlet } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
 import { ReceiptIcon, UsersIcon } from './Icons';
 
 export function Layout() {
+  const { session, isHr, logout } = useAuth();
+
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -14,25 +17,37 @@ export function Layout() {
         </div>
 
         <nav className="nav" aria-label="Main navigation">
-          <NavLink
-            to="/employees"
-            className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}
-          >
-            <UsersIcon />
-            Employees
-          </NavLink>
+          {isHr ? (
+            <NavLink
+              to="/employees"
+              className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}
+            >
+              <UsersIcon />
+              Employees
+            </NavLink>
+          ) : null}
           <NavLink
             to="/payroll"
             className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}
           >
             <ReceiptIcon />
-            Payslips
+            {isHr ? 'Payslips' : 'My payslip'}
           </NavLink>
         </nav>
 
         <div className="sidebar-footer">
-          <p>Assessment build</p>
-          <p>ASP.NET Core + React</p>
+          <div className="user-card">
+            <span className="user-avatar" aria-hidden="true">
+              {session?.username.slice(0, 2).toUpperCase() ?? '??'}
+            </span>
+            <span>
+              <span className="user-name">{session?.username}</span>
+              <span className="user-role">{session?.role}</span>
+            </span>
+          </div>
+          <button type="button" className="button button-ghost button-small" onClick={logout}>
+            Sign out
+          </button>
         </div>
       </aside>
 

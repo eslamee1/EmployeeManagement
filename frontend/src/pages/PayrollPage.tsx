@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../api/client';
 import { fetchEmployees } from '../api/employees';
 import { fetchPayslip } from '../api/payroll';
+import { useAuth } from '../auth/useAuth';
 import { ErrorAlert } from '../components/ErrorAlert';
 import { Spinner } from '../components/Spinner';
 import { PayslipView } from '../features/payroll/PayslipView';
@@ -19,13 +20,15 @@ interface PayslipError {
 
 export function PayrollPage() {
   const [searchParams] = useSearchParams();
+  const { isHr, session } = useAuth();
   const requestedEmployeeId = Number(searchParams.get('employeeId'));
+  const ownEmployeeId = session?.employeeId ?? null;
 
   const [employees, setEmployees] = useState<Employee[]>([]);
-  const [employeesLoading, setEmployeesLoading] = useState(true);
+  const [employeesLoading, setEmployeesLoading] = useState(isHr);
   const [employeesError, setEmployeesError] = useState<string | null>(null);
 
-  const [selectedId, setSelectedId] = useState<number | ''>('');
+  const [selectedId, setSelectedId] = useState<number | ''>(isHr ? '' : (ownEmployeeId ?? ''));
   const [month, setMonth] = useState(currentMonth());
 
   const [payslip, setPayslip] = useState<Payslip | null>(null);
@@ -34,8 +37,12 @@ export function PayrollPage() {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    let cancelled = false;
+    if (!isHr) {
+      setSelectedId(ownEmployeeId ?? '');
+      return;
+    }
 
+    let cancelled = false;
     setEmployeesLoading(true);
 
     fetchEmployees({ pageNumber: 1, pageSize: 100 })
@@ -67,7 +74,7 @@ export function PayrollPage() {
     return () => {
       cancelled = true;
     };
-  }, [requestedEmployeeId]);
+  }, [isHr, ownEmployeeId, requestedEmployeeId]);
 
   const selectedEmployee = useMemo(
     () => employees.find((employee) => employee.id === selectedId) ?? null,
@@ -78,7 +85,9 @@ export function PayrollPage() {
     setError(null);
     setFieldErrors({});
 
-    if (selectedId === '') {
+    const targetId = isHr ? selectedId : ownEmployeeId;
+
+    if (targetId === '' || targetId === null) {
       setFieldErrors({ employeeId: 'Select an employee first.' });
       return;
     }
@@ -91,7 +100,7 @@ export function PayrollPage() {
     setLoading(true);
 
     try {
-      const result = await fetchPayslip(selectedId, month);
+      const result = await fetchPayslip(targetId, month);
       setPayslip(result);
     } catch (caught) {
       setPayslip(null);
@@ -118,7 +127,7 @@ export function PayrollPage() {
       <header className="page-header">
         <div>
           <p className="eyebrow">Payroll</p>
-          <h1>Payslips</h1>
+          <h1>{isHr ? 'Payslips' : 'My payslip'}</h1>
           <p className="page-subtitle">
             Generate a monthly payslip from the configured tax brackets, insurance rate and
             allowances.
@@ -133,29 +142,37 @@ export function PayrollPage() {
           <ErrorAlert title="Could not load employees" message={employeesError} />
         ) : (
           <div className="payroll-form">
-            <div className="form-field">
-              <label htmlFor="employee">Employee</label>
-              <select
-                id="employee"
-                value={selectedId}
-                onChange={(event) => {
-                  setSelectedId(event.target.value ? Number(event.target.value) : '');
-                  setPayslip(null);
-                  setError(null);
-                }}
-                aria-invalid={Boolean(fieldErrors.employeeId)}
-              >
-                {employees.length === 0 ? <option value="">No employees available</option> : null}
-                {employees.map((employee) => (
-                  <option key={employee.id} value={employee.id}>
-                    {employee.fullName} — {employee.department} ({employee.status})
-                  </option>
-                ))}
-              </select>
-              {fieldErrors.employeeId ? (
-                <p className="field-error" role="alert">{fieldErrors.employeeId}</p>
-              ) : null}
-            </div>
+            {isHr ? (
+              <div className="form-field">
+                <label htmlFor="employee">Employee</label>
+                <select
+                  id="employee"
+                  value={selectedId}
+                  onChange={(event) => {
+                    setSelectedId(event.target.value ? Number(event.target.value) : '');
+                    setPayslip(null);
+                    setError(null);
+                  }}
+                  aria-invalid={Boolean(fieldErrors.employeeId)}
+                >
+                  {employees.length === 0 ? <option value="">No employees available</option> : null}
+                  {employees.map((employee) => (
+                    <option key={employee.id} value={employee.id}>
+                      {employee.fullName} — {employee.department} ({employee.status})
+                    </option>
+                  ))}
+                </select>
+                {fieldErrors.employeeId ? (
+                  <p className="field-error" role="alert">{fieldErrors.employeeId}</p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="form-field">
+                <label htmlFor="employee">Employee</label>
+                <input id="employee" value={session?.username ?? ''} readOnly />
+                <p className="field-hint">Your account is linked to employee #{ownEmployeeId ?? '—'}.</p>
+              </div>
+            )}
 
             <div className="form-field">
               <label htmlFor="month">Payroll month</label>
@@ -186,7 +203,7 @@ export function PayrollPage() {
           </div>
         )}
 
-        {selectedEmployee?.status === 'Inactive' ? (
+        {isHr && selectedEmployee?.status === 'Inactive' ? (
           <p className="inline-hint">
             This employee is inactive. The API rejects payslip generation for inactive employees
             until they are reactivated.
@@ -209,9 +226,9 @@ export function PayrollPage() {
               <span aria-hidden="true">🧾</span>
               <h2>No payslip generated yet</h2>
               <p>
-                Select an employee and a month, then generate the payslip. The detailed breakdown
-                will show gross salary, progressive tax per bracket, social insurance and the final
-                net amount.
+                {isHr
+                  ? 'Select an employee and a month, then generate the payslip. The detailed breakdown will show gross salary, progressive tax per bracket, social insurance and the final net amount.'
+                  : 'Choose a month and generate your payslip. The detailed breakdown shows gross salary, progressive tax per bracket, social insurance and the final net amount.'}
               </p>
             </div>
           </section>

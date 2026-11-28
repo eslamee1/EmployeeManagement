@@ -1,6 +1,8 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
 import { EmployeesPage } from './pages/EmployeesPage';
+import { LoginPage } from './pages/LoginPage';
 import { PayrollPage } from './pages/PayrollPage';
 
 function NotFound() {
@@ -23,9 +25,23 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route element={<Layout />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          element={
+            <RequireAuth>
+              <Layout />
+            </RequireAuth>
+          }
+        >
           <Route index element={<Navigate to="/employees" replace />} />
-          <Route path="employees" element={<EmployeesPage />} />
+          <Route
+            path="employees"
+            element={
+              <RequireAuth hrOnly>
+                <EmployeesPage />
+              </RequireAuth>
+            }
+          />
           <Route path="payroll" element={<PayrollPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

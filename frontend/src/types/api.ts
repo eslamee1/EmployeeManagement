@@ -1,5 +1,21 @@
 export type EmployeeStatus = 'Active' | 'Inactive';
 
+export type UserRole = 'HR' | 'Employee';
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface AuthSession {
+  token: string;
+  tokenType: string;
+  expiresAt: string;
+  username: string;
+  role: UserRole;
+  employeeId: number | null;
+}
+
 export interface Employee {
   id: number;
   fullName: string;
@@ -29,7 +45,6 @@ export interface PagedResult<T> {
   totalPages: number;
 }
 
-/** RFC 7807 payload returned by the API for every error. */
 export interface ProblemDetails {
   type?: string | null;
   title?: string | null;

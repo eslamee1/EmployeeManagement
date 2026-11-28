@@ -53,3 +53,18 @@ jobs:
 
       - name: Lint
         run: npm run lint
+
+  docker:
+    name: Docker build and Compose validation
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate Compose file
+        run: docker compose config --quiet
+
+      - name: Build API image
+        run: docker build -f Dockerfile -t employee-api:ci .
+
+      - name: Build frontend image
+        run: docker build -f frontend/Dockerfile --build-arg VITE_API_BASE_URL=/api -t employee-frontend:ci frontend

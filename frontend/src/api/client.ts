@@ -1,13 +1,10 @@
+import { getToken, setToken } from '../auth/token';
 import type { ProblemDetails } from '../types/api';
 
 const configuredBaseUrl = import.meta.env.VITE_API_BASE_URL as string | undefined;
 
 export const API_BASE_URL = (configuredBaseUrl ?? 'http://localhost:5080').replace(/\/+$/, '');
 
-/**
- * Typed wrapper around a failed API call. It keeps the RFC 7807 payload so screens can render
- * both field-level validation errors and general messages without parsing strings.
- */
 export class ApiError extends Error {
   readonly status: number;
   readonly problem: ProblemDetails | null;
@@ -33,6 +30,7 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
       headers: {
         Accept: 'application/json',
         ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(getToken() ? { Authorization: `Bearer ${getToken()}` } : {}),
         ...init.headers,
       },
     });
@@ -56,6 +54,11 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   }
 
   if (!response.ok) {
+    if (response.status === 401) {
+      setToken(null);
+      window.dispatchEvent(new Event('auth:expired'));
+    }
+
     const problem = payload as ProblemDetails | null;
     throw new ApiError(
       response.status,
@@ -67,7 +70,6 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   return payload as T;
 }
 
-/** Maps server field keys ("FullName", "request.fullName", "$.status") to a simple lowercase name. */
 export function normalizeFieldErrors(
   errors: Record<string, string[]>,
 ): Record<string, string> {

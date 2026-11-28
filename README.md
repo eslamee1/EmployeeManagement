@@ -16,16 +16,20 @@ HTTP, database or UI code participates in the calculation, so every rule is unit
 ## Contents
 
 - [Quick start](#quick-start)
+- [Docker quick start](#docker-quick-start)
 - [Architecture](#architecture)
+- [Authentication and roles](#authentication-and-roles)
 - [API reference](#api-reference)
 - [Employee field rules](#employee-field-rules)
 - [Payroll rules](#payroll-rules)
 - [Rounding policy](#rounding-policy)
 - [Edge cases and behaviour](#edge-cases-and-behaviour)
 - [Configuration](#configuration)
+- [Structured logging and health](#structured-logging-and-health)
 - [Testing](#testing)
 - [Frontend](#frontend)
 - [Project layout](#project-layout)
+- [Detailed documentation](#detailed-documentation)
 - [Assumptions](#assumptions)
 - [Limitations and future work](#limitations-and-future-work)
 - [AI usage](#ai-usage)
@@ -51,12 +55,19 @@ cd EmployeeManagement
 dotnet run --project src\EmployeeManagement.API --urls http://localhost:5080
 ```
 
-On startup the API validates the payroll configuration, applies EF Core migrations and seeds
-14 sample employees (2 of them inactive) when the table is empty. Both behaviours are controlled
-by `Database:AutoMigrate` and `Database:Seed` in `appsettings.json`.
+On startup the API validates the payroll and JWT configuration, applies EF Core migrations and
+seeds 14 sample employees (2 of them inactive) when the table is empty. Both behaviours are
+controlled by `Database:AutoMigrate` and `Database:Seed` in `appsettings.json`.
 
-- Swagger UI: <http://localhost:5080/swagger>
+- Swagger UI: <http://localhost:5080/swagger> — use **Authorize** and paste a token from
+  `POST /api/auth/login`.
 - Health check: <http://localhost:5080/health>
+- Demo accounts in `Development`: `hr` / `Demo.HR.2026!` (HR) and `emp` /
+  `Demo.Employee.2026!` (Employee, linked to employee id `8`). These are development-only values,
+  not production secrets.
+
+All `/api/employees` endpoints now require a Bearer token. `HR` can use every endpoint; `Employee`
+can only call `GET /api/employees/{id}/payslip` for its own linked `employeeId`.
 
 If your SQL Server instance is not `localhost`, override the connection string without touching
 source control:
@@ -84,6 +95,27 @@ dotnet test
 
 ---
 
+## Docker quick start
+
+Docker is optional for local development, but it reproduces the whole stack without a local SQL
+Server or Node installation:
+
+```powershell
+docker compose up --build
+```
+
+| Service | URL | Notes |
+|---|---|---|
+| Frontend | <http://localhost:3000> | nginx serves the built SPA and proxies `/api` to the API |
+| API | <http://localhost:5080> | Swagger and `/health` available directly |
+| SQL Server | `localhost,1433` | SA password is a development-only value in `docker-compose.yml` |
+
+Compose waits for the SQL Server health check before starting the API. The API image is a
+multi-stage build, runs as a non-root user and has its own Docker `HEALTHCHECK`. CI validates the
+Compose file and builds both images; it does not run the full stack.
+
+---
+
 ## Architecture
 
 Four projects with dependencies pointing strictly inward:
@@ -96,10 +128,10 @@ EmployeeManagement.API  ──────────────►  Applicati
 
 | Project | Responsibility |
 |---|---|
-| **Domain** | Entities (`Employee`), value objects (`Money`, `PayrollMonth`, `TaxBracket`), `PayrollConfiguration` + its validation, domain exceptions, `IClock`, repository contract. No framework dependencies. |
-| **Application** | Use cases (`EmployeeService`, `PayrollService`), pure `PayrollCalculator`, DTOs, `EmployeeValidator`, `PayrollOptions` binding. Depends only on Domain. |
-| **Infrastructure** | EF Core `AppDbContext`, entity configuration (constraints, unique index), `EmployeeRepository`, `DbSeeder`, `SystemClock`, payroll configuration provider, design-time factory. |
-| **API** | Thin controllers, RFC 7807 exception middleware, Swagger, CORS, startup wiring. |
+| **Domain** | Entities (`Employee`, `AppUser`), value objects (`Money`, `PayrollMonth`, `TaxBracket`), `PayrollConfiguration` + its validation, domain exceptions, `IClock`, repository/user contracts. No framework dependencies. |
+| **Application** | Use cases (`EmployeeService`, `PayrollService`, `AuthService`), pure `PayrollCalculator`, DTOs, `EmployeeValidator`, password hashing, auth options. Depends only on Domain. |
+| **Infrastructure** | EF Core `AppDbContext`, entity configuration (constraints, unique index), `EmployeeRepository`, `DbSeeder`, `SystemClock`, payroll configuration provider, configured user store, JWT token generator, database health check, design-time factory. |
+| **API** | Thin controllers, RFC 7807 exception/status middleware, JWT authentication, Serilog request logging, Swagger bearer security, CORS, health endpoint, startup wiring. |
 
 Design choices worth calling out:
 
@@ -110,8 +142,40 @@ Design choices worth calling out:
 - **Validation is layered.** `EmployeeValidator` is a pure request validator (all field rules).
   Uniqueness is a persistence concern handled by `EmployeeService` (409) *and* a database unique
   index (`UX_Employees_Email`) that closes the race-condition window.
-- **Errors are uniform.** Every failure — validation, not found, conflict, unhandled — is returned
-  as RFC 7807 `application/problem+json` with a `traceId` extension for support.
+- **Errors are uniform.** Every failure — validation, not found, conflict, authentication,
+  authorization and unhandled exceptions — is returned as RFC 7807 `application/problem+json`
+  with a `traceId` extension for support.
+- **Authorization stays in the API.** The React route guards are convenience only; every command
+  and query is enforced by `[Authorize]` metadata and, for payslips, an explicit ownership check
+  against the `employeeId` claim.
+- **Logging is structured.** Serilog enriches request logs with user id and client IP, and services
+  log named properties rather than interpolated strings.
+- **Health is observable.** `/health` checks the SQL Server connection and Docker uses it for the
+  API container health check.
+
+For the full design rationale, alternatives and step-by-step frontend notes, see
+[`docs/EXPLANATION.md`](docs/EXPLANATION.md).
+
+---
+
+## Authentication and roles
+
+`POST /api/auth/login` accepts a username and password, verifies the password with PBKDF2 (salted,
+100,000 iterations) and returns a signed HMAC-SHA256 JWT containing the role and, for Employee
+accounts, the linked `employeeId`.
+
+| Role | Allowed operations |
+|---|---|
+| `HR` | Employee list/detail/create/update/delete/departments, any employee's payslip |
+| `Employee` | Only `GET /api/employees/{ownId}/payslip?month=YYYY-MM` |
+
+Requests without a token receive `401`; a valid token with the wrong role, or an Employee asking
+for another employee's payslip, receives `403`. Both are Problem Details responses. Tokens expire
+after `Auth:ExpiryMinutes` (default 60), with zero clock skew.
+
+The development signing key and demo accounts are in `appsettings.Development.json`. Production
+must supply `Auth__Key` (at least 32 characters) and `Auth__Users__*` from a secret store; the API
+fails fast at startup if these are missing or invalid.
 
 ---
 
@@ -119,19 +183,22 @@ Design choices worth calling out:
 
 Base URL: `http://localhost:5080`
 
-| Method | Route | Success | Errors |
-|---|---|---|---|
-| `GET` | `/api/employees?pageNumber=1&pageSize=10&search=&department=&status=` | `200` paged result | `400` bad pagination/status |
-| `GET` | `/api/employees/{id}` | `200` employee | `404` |
-| `POST` | `/api/employees` | `201` + `Location` | `400` validation, `409` duplicate email |
-| `PUT` | `/api/employees/{id}` | `200` employee | `400`, `404`, `409` |
-| `DELETE` | `/api/employees/{id}` | `204` | `404` |
-| `GET` | `/api/employees/departments` | `200` string[] | — |
-| `GET` | `/api/employees/{id}/payslip?month=2026-03` | `200` payslip | `400` bad month, `404`, `409` inactive |
-| `GET` | `/health` | `200` | — |
+| Method | Route | Roles | Success | Errors |
+|---|---|---|---|---|
+| `POST` | `/api/auth/login` | Anonymous | `200` signed JWT session | `400` validation, `401` bad credentials |
+| `GET` | `/api/employees?pageNumber=1&pageSize=10&search=&department=&status=` | HR | `200` paged result | `400`, `401`, `403` |
+| `GET` | `/api/employees/{id}` | HR | `200` employee | `404`, `401`, `403` |
+| `POST` | `/api/employees` | HR | `201` + `Location` | `400`, `409`, `401`, `403` |
+| `PUT` | `/api/employees/{id}` | HR | `200` employee | `400`, `404`, `409`, `401`, `403` |
+| `DELETE` | `/api/employees/{id}` | HR | `204` | `404`, `401`, `403` |
+| `GET` | `/api/employees/departments` | HR | `200` string[] | `401`, `403` |
+| `GET` | `/api/employees/{id}/payslip?month=2026-03` | HR or owning Employee | `200` payslip | `400`, `403`, `404`, `409` |
+| `GET` | `/health` | Anonymous | `200` | — |
 
 `search` matches the full name (case-insensitive contains). `status` accepts `Active` or
 `Inactive` (enum serialised as a string; numeric values are rejected). `pageSize` is capped at 100.
+Protected requests must send `Authorization: Bearer <token>`; the examples below assume that
+header is present.
 
 ### Example: payslip
 
@@ -211,11 +278,11 @@ Every rule is enforced server-side in `EmployeeValidator` (the client repeats th
 
 | Field | Rule |
 |---|---|
-| `fullName` | Required, non-whitespace, max 100 chars |
-| `email` | Required, valid address (parsed via `System.Net.Mail.MailAddress`), max 254 chars, **normalised** to trimmed lowercase and **unique** (case-insensitive) |
-| `jobTitle` | Required, max 100 chars |
-| `department` | Required, max 100 chars |
-| `hireDate` | Required, must not be in the future (compared against the server's local date via `IClock`) |
+| `fullName` | Required, 3–100 chars, at least two words separated by a single space, letters with optional `-` or `'` |
+| `email` | Required, valid address (parsed via `System.Net.Mail.MailAddress`), max 254 chars, no consecutive dots, **normalised** to trimmed lowercase and **unique** (case-insensitive) |
+| `jobTitle` | Required, 2–100 chars, letters/numbers/spaces and limited punctuation (`& . , / + -`) |
+| `department` | Required, 2–100 chars, letters/spaces and limited punctuation (`& ' -`) |
+| `hireDate` | Required, not before `1900-01-01`, not in the future (compared against the server's local date via `IClock`) |
 | `baseMonthlySalary` | Required, `> 0`, max 1,000,000,000, at most 2 decimal places |
 | `status` | Must be `Active` or `Inactive` |
 
@@ -289,6 +356,14 @@ configuration fails fast instead of silently producing wrong payslips.
 
 ---
 
+## Structured logging and health
+
+- Serilog writes structured console logs and enriches each request log with `UserId` and
+  `ClientIp`. Service logs use named properties such as `{EmployeeId}`, `{Role}`, `{Username}` and
+  `{Department}` instead of interpolated strings.
+- `/health` is an anonymous liveness/readiness probe that checks the database can connect. Docker
+  uses the same endpoint in the API container health check.
+
 ## Configuration
 
 `src/EmployeeManagement.API/appsettings.json`:
@@ -296,8 +371,15 @@ configuration fails fast instead of silently producing wrong payslips.
 ```jsonc
 {
   "ConnectionStrings": { "DefaultConnection": "Server=localhost;Database=EmployeeManagement;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True" },
+  "Auth": {
+    "Key": "<32+ chars, secret store in production>",
+    "Issuer": "EmployeeManagement.Api",
+    "Audience": "EmployeeManagement.Client",
+    "ExpiryMinutes": 60
+  },
   "Cors": { "AllowedOrigins": ["http://localhost:5173"] },
   "Database": { "AutoMigrate": true, "Seed": true },
+  "Logging": { "MinimumLevel": "Information" },
   "Payroll": {
     "TaxBrackets": [
       { "fromAmount": 0, "toAmount": 10000, "rate": 0, "label": "0 - 10,000 (0%)" },
@@ -317,8 +399,9 @@ configuration fails fast instead of silently producing wrong payslips.
 }
 ```
 
-No secrets are committed. Use environment variables (`ConnectionStrings__DefaultConnection`) or
-user-secrets for anything sensitive; `.env.example` documents the available keys.
+No secrets are committed. Use environment variables (`ConnectionStrings__DefaultConnection`,
+`Auth__Key`, `Auth__Users__*`) or user-secrets for anything sensitive; `.env.example` documents
+the available keys.
 
 ### Migrations
 
@@ -338,7 +421,7 @@ dotnet ef database update --project src\EmployeeManagement.Infrastructure --star
 dotnet test
 ```
 
-**122 unit tests, all passing.** They run with no database, no network and no clock dependency
+**138 unit tests, all passing.** They run with no database, no network and no clock dependency
 (a `FixedClock` fake supplies "today"). Coverage focuses on the risky logic:
 
 - **Payroll calculator** — bracket boundaries, zero/low/high income, cap equality vs. excess,
@@ -346,9 +429,12 @@ dotnet test
 - **Payroll configuration validation** — gaps, overlaps, unsorted brackets, missing open-ended
   bracket, bad rates, negative cap.
 - **Payroll service** — month parsing, unknown employee, inactive employee, correct delegation.
-- **Employee validator** — every field rule, boundary lengths, email formats and normalisation.
+- **Employee validator** — every field rule, stricter name/title/department/date rules, boundary
+  lengths, email formats and normalisation.
 - **Employee service** — pagination limits, status filter, duplicate email on create/update,
   update keeping its own email, not-found handling.
+- **Auth** — valid login, role/employee claims, wrong password, unknown user, missing credentials,
+  and PBKDF2 password verification.
 - **Payroll month** — parsing and formatting.
 
 ---
@@ -357,14 +443,14 @@ dotnet test
 
 React 19 + TypeScript + Vite, React Router, hand-written CSS (no UI framework).
 
+- **Authentication** — login page, token/session storage, protected routes and role-aware
+  navigation. The UI hides HR-only screens, but the API remains the authority.
 - **Employees** — searchable, filterable (department, status), paginated table with create/edit
   modal, delete confirmation, inline field errors and success notices.
-- **Payslips** — employee + month picker, full itemised payslip: earnings, deductions, per-bracket
-  tax table, insurance basis/cap, and net salary.
+- **Payslips** — HR selects any employee and month; Employee accounts can only generate their own
+  payslip. Every amount is rendered directly from the API response.
 - **States** — explicit loading, empty, and error states everywhere; errors surface the API's
   Problem Details message and trace id.
-- **No payroll math in the UI.** Every amount is rendered directly from the API response; the
-  frontend never recomputes tax, insurance or net.
 
 ```powershell
 cd frontend
@@ -381,13 +467,17 @@ npm run lint
 ```
 EmployeeManagement/
 ├─ src/
-│  ├─ EmployeeManagement.Domain/          # entities, value objects, payroll config, contracts
-│  ├─ EmployeeManagement.Application/     # services, calculator, DTOs, validation
-│  ├─ EmployeeManagement.Infrastructure/  # EF Core, repository, seeding, migrations
-│  └─ EmployeeManagement.API/             # controllers, middleware, Program.cs
+│  ├─ EmployeeManagement.Domain/          # entities, value objects, auth/payroll contracts
+│  ├─ EmployeeManagement.Application/     # services, calculator, DTOs, validation, auth
+│  ├─ EmployeeManagement.Infrastructure/  # EF Core, repositories, auth, health, migrations
+│  └─ EmployeeManagement.API/             # controllers, middleware, Serilog, Swagger, Program.cs
 ├─ tests/
-│  └─ EmployeeManagement.UnitTests/       # xUnit: 122 tests + fakes
+│  └─ EmployeeManagement.UnitTests/       # xUnit: 138 tests + fakes
 ├─ frontend/                              # React + TypeScript dashboard
+├─ docs/                                  # bilingual deep-dive and Q&A
+├─ .github/workflows/ci.yml               # build, test, lint, Docker validation
+├─ docker-compose.yml
+├─ Dockerfile
 ├─ ai-usage/                              # prompt, approach and tool disclosure
 ├─ .env.example
 └─ README.md
@@ -417,7 +507,8 @@ EmployeeManagement/
 
 ## Limitations and future work
 
-- No authentication/authorisation — the API is open on localhost, as scoped for the assessment.
+- Demo users are config-backed for assessment convenience; production should move users to a
+  persistent store, add password rotation and consider refresh/revocation.
 - No salary history, so historical payslips recompute from today's salary rather than the salary
   in effect for that month.
 - No pro-rating for mid-month hires/terminations and no leave or overtime handling.
@@ -426,8 +517,15 @@ EmployeeManagement/
 - No integration tests against a real SQL Server in CI (unit tests intentionally avoid a database);
   adding a Testcontainers-based suite would be the next step.
 - No export (PDF/CSV) of payslips.
-- Frontend has no component/E2E tests committed; flows were verified manually and with a
-  Playwright smoke script during development.
+- Frontend has no component/E2E tests committed; flows were verified manually and through targeted
+  live API probes.
+
+## Detailed documentation
+
+- [`docs/EXPLANATION.md`](docs/EXPLANATION.md) — bilingual Arabic/English deep dive covering how
+  every point is implemented, why, before/after, alternatives and frontend step-by-step details.
+- [`docs/Q_AND_A.md`](docs/Q_AND_A.md) — bilingual Arabic/English question-and-answer reference
+  with suggested discussion questions and answers.
 
 ---
 

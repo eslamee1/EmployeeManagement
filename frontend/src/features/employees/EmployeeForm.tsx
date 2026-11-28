@@ -24,6 +24,9 @@ interface FormState {
 }
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const fullNamePattern = /^[\p{L}][-\p{L}']*(?: [\p{L}][-\p{L}']*)+$/u;
+const jobTitlePattern = /^[-\p{L}\p{N}&.,/+][\p{L}\p{N}&.,/+ ]*$/u;
+const departmentPattern = /^[\p{L}][-\p{L}&' ]*$/u;
 
 export function EmployeeForm({ employee, departments, onSaved, onCancel }: EmployeeFormProps) {
   const [form, setForm] = useState<FormState>(() => ({
@@ -43,7 +46,6 @@ export function EmployeeForm({ employee, departments, onSaved, onCancel }: Emplo
   function update<K extends keyof FormState>(field: K, value: FormState[K]) {
     setForm((current) => ({ ...current, [field]: value }));
     setFieldErrors((current) => {
-      // Validation keys are lower-case (they mirror the API's field names).
       const key = field.toLowerCase();
       if (!current[key]) {
         return current;
@@ -57,34 +59,52 @@ export function EmployeeForm({ employee, departments, onSaved, onCancel }: Emplo
   function validate(): Record<string, string> {
     const errors: Record<string, string> = {};
 
-    if (!form.fullName.trim()) {
+    const fullName = form.fullName.trim();
+    if (!fullName) {
       errors.fullname = 'Full name is required.';
-    } else if (form.fullName.trim().length > 100) {
+    } else if (fullName.length < 3) {
+      errors.fullname = 'Full name must contain at least 3 characters.';
+    } else if (fullName.length > 100) {
       errors.fullname = 'Full name must not exceed 100 characters.';
+    } else if (!fullNamePattern.test(fullName)) {
+      errors.fullname = 'Use at least two words of letters separated by a single space.';
     }
 
-    if (!form.email.trim()) {
+    const email = form.email.trim();
+    if (!email) {
       errors.email = 'Email is required.';
-    } else if (!emailPattern.test(form.email.trim())) {
-      errors.email = 'Enter a valid email address.';
+    } else if (email.length > 254 || !emailPattern.test(email) || email.includes('..')) {
+      errors.email = 'Enter a valid email address (maximum 254 characters).';
     }
 
-    if (!form.jobTitle.trim()) {
+    const jobTitle = form.jobTitle.trim();
+    if (!jobTitle) {
       errors.jobtitle = 'Job title is required.';
-    } else if (form.jobTitle.trim().length > 100) {
+    } else if (jobTitle.length < 2) {
+      errors.jobtitle = 'Job title must contain at least 2 characters.';
+    } else if (jobTitle.length > 100) {
       errors.jobtitle = 'Job title must not exceed 100 characters.';
+    } else if (!jobTitlePattern.test(jobTitle)) {
+      errors.jobtitle = 'Job title contains unsupported characters.';
     }
 
-    if (!form.department.trim()) {
+    const department = form.department.trim();
+    if (!department) {
       errors.department = 'Department is required.';
-    } else if (form.department.trim().length > 100) {
+    } else if (department.length < 2) {
+      errors.department = 'Department must contain at least 2 characters.';
+    } else if (department.length > 100) {
       errors.department = 'Department must not exceed 100 characters.';
+    } else if (!departmentPattern.test(department)) {
+      errors.department = 'Department contains unsupported characters.';
     }
 
     if (!form.hireDate) {
       errors.hiredate = 'Hire date is required.';
     } else if (form.hireDate > todayIso()) {
       errors.hiredate = 'Hire date cannot be in the future.';
+    } else if (form.hireDate < '1900-01-01') {
+      errors.hiredate = 'Hire date cannot be before 1900-01-01.';
     }
 
     if (!form.baseMonthlySalary.trim()) {
@@ -174,6 +194,7 @@ export function EmployeeForm({ employee, departments, onSaved, onCancel }: Emplo
             type="email"
             value={form.email}
             onChange={(event) => update('email', event.target.value)}
+            maxLength={254}
             autoComplete="email"
             aria-invalid={Boolean(fieldErrors.email)}
           />
