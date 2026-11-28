@@ -228,9 +228,9 @@ This file contains likely questions with bilingual answers (Arabic/English) cove
 ## 12) Tradeoffs & Future Improvements | المفاضلات والتحسينات
 
 ### Q: What are the main tradeoffs?
-**AR:** المستخدمون التجريبيون config-backed وليسوا نظام هوية كامل. لا يوجد salary history. لا يوجد integration tests في CI. الـ frontend بدون E2E tests.
+**AR:** المستخدمون التجريبيون يتم seeding لهم في قاعدة البيانات للتسهيل، لكن ليس هذا نظام هوية كامل للإنتاج. لا يوجد salary history. لا يوجد integration tests في CI. الـ frontend بدون E2E tests.
 
-**EN:** Demo users are config-backed, not a full identity system. No salary history. No integration tests in CI. No frontend E2E tests.
+**EN:** Demo users are seeded into the database for convenience, but this is still not a full production identity system. No salary history. No integration tests in CI. No frontend E2E tests.
 
 ### Q: What would you improve next?
 **AR:** ASP.NET Identity/OpenIddict, refresh tokens, rate limiting, salary history/snapshots, Testcontainers integration tests, Playwright E2E, audit logs, export PDF/CSV.

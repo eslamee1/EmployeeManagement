@@ -91,7 +91,7 @@ API ───────► Application ───────► Domain
  └──► Infrastructure ────────────┘
 ```
 
-**Rule:** Domain has no EF/Core ASP.NET dependencies. Application knows interfaces and DTOs/use cases. Infrastructure knows EF Core, SQL Server, JWT generation, config-backed users, health checks. API knows HTTP, auth middleware, Swagger, Serilog, DI composition.
+**Rule:** Domain has no EF/Core ASP.NET dependencies. Application knows interfaces and DTOs/use cases. Infrastructure knows EF Core, SQL Server, JWT generation, DB-backed users, health checks. API knows HTTP, auth middleware, Swagger, Serilog, DI composition.
 
 ---
 
@@ -335,7 +335,7 @@ HR can manage employees and view any payslip. Employee can only view their own p
 - Auth key must be >= 32 chars; startup fails fast.
 - 401/403 returned as Problem Details through `ProblemStatusMiddleware`.
 - Login failures logged as warnings without logging passwords.
-- Demo users are config-backed for development convenience; production should use secret store and persistent user store.
+- Demo users are seeded into the database for development convenience; production should use a secure identity/user-management flow.
 
 ---
 
@@ -646,7 +646,7 @@ No committed secrets. Dev-only auth key/demo accounts are clearly development co
 8. Payslip uses current employee salary (no salary history).
 
 ### Limitations
-- Demo auth users are config-backed, not a full identity system.
+- Demo auth users are seeded for convenience; production still needs a full identity/user-management flow.
 - No salary history/effective-dated compensation.
 - No pro-rating, overtime, leave.
 - No payslip export PDF/CSV.

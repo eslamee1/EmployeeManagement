@@ -1,3 +1,4 @@
+using EmployeeManagement.Application.Auth;
 using EmployeeManagement.Domain.Entities;
 using EmployeeManagement.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -8,6 +9,12 @@ namespace EmployeeManagement.Infrastructure.Persistence;
 public static class DbSeeder
 {
     public static async Task SeedAsync(AppDbContext context, ILogger logger, CancellationToken cancellationToken = default)
+    {
+        await SeedEmployeesAsync(context, logger, cancellationToken);
+        await SeedUsersAsync(context, logger, cancellationToken);
+    }
+
+    private static async Task SeedEmployeesAsync(AppDbContext context, ILogger logger, CancellationToken cancellationToken)
     {
         if (await context.Employees.AnyAsync(cancellationToken))
         {
@@ -38,5 +45,38 @@ public static class DbSeeder
         await context.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Seeded {Count} sample employees.", employees.Length);
+    }
+
+    private static async Task SeedUsersAsync(AppDbContext context, ILogger logger, CancellationToken cancellationToken)
+    {
+        if (await context.AppUsers.AnyAsync(cancellationToken))
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var employee = await context.Employees
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Email == "ahmed.tarek@example.com", cancellationToken);
+
+        if (employee is null)
+        {
+            logger.LogWarning("Skipping auth user seed because the demo employee was not found.");
+            return;
+        }
+
+        var (hrHash, hrSalt) = PasswordHasher.Hash("Demo.HR.2026!");
+        var (empHash, empSalt) = PasswordHasher.Hash("Demo.Employee.2026!");
+
+        var users = new[]
+        {
+            new AppUser("hr", hrHash, hrSalt, UserRole.HR, null, now),
+            new AppUser("emp", empHash, empSalt, UserRole.Employee, employee.Id, now)
+        };
+
+        await context.AppUsers.AddRangeAsync(users, cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
+
+        logger.LogInformation("Seeded {Count} demo auth users.", users.Length);
     }
 }

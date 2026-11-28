@@ -31,9 +31,9 @@ public static class DependencyInjection
                 sql.MigrationsAssembly(typeof(AppDbContext).Assembly.FullName)));
 
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
+        services.AddScoped<IUserStore, DbUserStore>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton(authOptions);
-        services.AddSingleton<IUserStore, ConfiguredUserStore>();
         services.AddSingleton<ITokenGenerator, JwtTokenGenerator>();
 
         return services;

@@ -89,13 +89,13 @@ public sealed class AuthServiceTests
     private static AppUser HrUser()
     {
         var (hash, salt) = PasswordHasher.Hash("Demo.HR.2026!");
-        return new AppUser("hr", hash, salt, UserRole.HR, null);
+        return new AppUser("hr", hash, salt, UserRole.HR, null, FixedClock.DefaultUtcNow);
     }
 
     private static AppUser EmployeeUser()
     {
         var (hash, salt) = PasswordHasher.Hash("Demo.Employee.2026!");
-        return new AppUser("emp", hash, salt, UserRole.Employee, 8);
+        return new AppUser("emp", hash, salt, UserRole.Employee, 8, FixedClock.DefaultUtcNow);
     }
 
     private sealed class FakeUserStore : IUserStore

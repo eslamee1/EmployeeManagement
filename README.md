@@ -62,9 +62,9 @@ controlled by `Database:AutoMigrate` and `Database:Seed` in `appsettings.json`.
 - Swagger UI: <http://localhost:5080/swagger> — use **Authorize** and paste a token from
   `POST /api/auth/login`.
 - Health check: <http://localhost:5080/health>
-- Demo accounts in `Development`: `hr` / `Demo.HR.2026!` (HR) and `emp` /
-  `Demo.Employee.2026!` (Employee, linked to employee id `8`). These are development-only values,
-  not production secrets.
+- Demo accounts are seeded into `dbo.AppUsers` when `Database:Seed=true`: `hr` /
+  `Demo.HR.2026!` (HR) and `emp` / `Demo.Employee.2026!` (Employee, linked to employee id `8`).
+  Change these before any real deployment.
 
 All `/api/employees` endpoints now require a Bearer token. `HR` can use every endpoint; `Employee`
 can only call `GET /api/employees/{id}/payslip` for its own linked `employeeId`.
@@ -173,9 +173,9 @@ Requests without a token receive `401`; a valid token with the wrong role, or an
 for another employee's payslip, receives `403`. Both are Problem Details responses. Tokens expire
 after `Auth:ExpiryMinutes` (default 60), with zero clock skew.
 
-The development signing key and demo accounts are in `appsettings.Development.json`. Production
-must supply `Auth__Key` (at least 32 characters) and `Auth__Users__*` from a secret store; the API
-fails fast at startup if these are missing or invalid.
+Development seeds demo users into `dbo.AppUsers` and provides a development JWT signing key.
+Production must supply a strong `Auth__Key` from a secret store and replace demo users with a
+secure user-management flow.
 
 ---
 
@@ -400,8 +400,7 @@ configuration fails fast instead of silently producing wrong payslips.
 ```
 
 No secrets are committed. Use environment variables (`ConnectionStrings__DefaultConnection`,
-`Auth__Key`, `Auth__Users__*`) or user-secrets for anything sensitive; `.env.example` documents
-the available keys.
+`Auth__Key`) or user-secrets for anything sensitive; `.env.example` documents the available keys.
 
 ### Migrations
 
@@ -507,8 +506,8 @@ EmployeeManagement/
 
 ## Limitations and future work
 
-- Demo users are config-backed for assessment convenience; production should move users to a
-  persistent store, add password rotation and consider refresh/revocation.
+- Demo users are seeded for convenience; production should add a secure user-management flow,
+  password rotation, and consider refresh/revocation.
 - No salary history, so historical payslips recompute from today's salary rather than the salary
   in effect for that month.
 - No pro-rating for mid-month hires/terminations and no leave or overtime handling.
