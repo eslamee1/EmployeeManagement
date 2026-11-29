@@ -10,7 +10,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=build /app/publish .
-RUN adduser --disabled-password --gecos "" appuser \
+RUN useradd --user-group --create-home appuser \
     && chown -R appuser:appuser /app
 USER appuser
 ENV ASPNETCORE_HTTP_PORTS=8080
