@@ -32,6 +32,7 @@ public static class DependencyInjection
 
         services.AddScoped<IEmployeeRepository, EmployeeRepository>();
         services.AddScoped<IUserStore, DbUserStore>();
+        services.AddScoped<IAdminStore, AdminStore>();
         services.AddSingleton<IClock, SystemClock>();
         services.AddSingleton(authOptions);
         services.AddSingleton<ITokenGenerator, JwtTokenGenerator>();

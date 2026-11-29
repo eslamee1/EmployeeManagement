@@ -50,29 +50,34 @@ public sealed class AuthService : IAuthService
         var username = request.Username.Trim();
         var user = await _userStore.FindByUsernameAsync(username, cancellationToken);
 
-        if (user is null || !PasswordHasher.Verify(request.Password, user.PasswordHash, user.PasswordSalt))
+        if (user is null || !user.IsActive || !PasswordHasher.Verify(request.Password, user.PasswordHash, user.PasswordSalt))
         {
             _logger.LogWarning("Login failed for {Username}.", username);
             throw new UnauthorizedException("The username or password is incorrect.");
         }
 
+        var roles = await _userStore.GetRolesAsync(user.Id, cancellationToken);
+        var permissions = await _userStore.GetPermissionsAsync(user.Id, cancellationToken);
         var expiresAt = new DateTimeOffset(_clock.UtcNow, TimeSpan.Zero)
             .AddMinutes(_options.ExpiryMinutes);
 
-        var token = _tokenGenerator.Generate(user, _options, expiresAt);
+        var token = _tokenGenerator.Generate(user, roles, permissions, _options, expiresAt);
 
         _logger.LogInformation(
-            "Login succeeded for {Username} with role {Role} and employee {EmployeeId}.",
+            "Login succeeded for {Username} with roles {Roles} and employee {EmployeeId}.",
             user.Username,
-            user.Role,
+            roles,
             user.EmployeeId);
 
         return new LoginResponse(
             token,
             "Bearer",
             expiresAt,
+            user.Id,
             user.Username,
-            user.Role.ToString(),
+            user.DisplayName,
+            roles,
+            permissions,
             user.EmployeeId);
     }
 }

@@ -1,5 +1,3 @@
-using EmployeeManagement.Domain.Enums;
-
 namespace EmployeeManagement.Domain.Entities;
 
 public sealed class AppUser
@@ -8,11 +6,13 @@ public sealed class AppUser
 
     public string Username { get; private set; } = string.Empty;
 
+    public string DisplayName { get; private set; } = string.Empty;
+
     public string PasswordHash { get; private set; } = string.Empty;
 
     public string PasswordSalt { get; private set; } = string.Empty;
 
-    public UserRole Role { get; private set; }
+    public bool IsActive { get; private set; } = true;
 
     public int? EmployeeId { get; private set; }
 
@@ -20,24 +20,44 @@ public sealed class AppUser
 
     public DateTime UpdatedAtUtc { get; private set; }
 
+    public ICollection<UserRole> UserRoles { get; private set; } = new List<UserRole>();
+
     private AppUser()
     {
     }
 
     public AppUser(
         string username,
+        string displayName,
         string passwordHash,
         string passwordSalt,
-        UserRole role,
+        bool isActive,
         int? employeeId,
         DateTime utcNow)
     {
         Username = username;
+        DisplayName = displayName;
         PasswordHash = passwordHash;
         PasswordSalt = passwordSalt;
-        Role = role;
+        IsActive = isActive;
         EmployeeId = employeeId;
         CreatedAtUtc = utcNow;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void Update(string username, string displayName, bool isActive, int? employeeId, DateTime utcNow)
+    {
+        Username = username;
+        DisplayName = displayName;
+        IsActive = isActive;
+        EmployeeId = employeeId;
+        UpdatedAtUtc = utcNow;
+    }
+
+    public void SetPassword(string passwordHash, string passwordSalt, DateTime utcNow)
+    {
+        PasswordHash = passwordHash;
+        PasswordSalt = passwordSalt;
         UpdatedAtUtc = utcNow;
     }
 }

@@ -118,6 +118,15 @@ public sealed class ExceptionHandlingMiddleware
                 Detail = notFound.Message
             },
 
+            NotFoundException notFound => new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Not found.",
+                Detail = notFound.Message
+            },
+
+            ConflictException conflict => CreateConflictProblem(conflict),
+
             InactiveEmployeeException inactive => new ProblemDetails
             {
                 Status = StatusCodes.Status409Conflict,
@@ -160,5 +169,25 @@ public sealed class ExceptionHandlingMiddleware
         problem.Extensions["traceId"] = context.TraceIdentifier;
 
         return problem;
+    }
+
+    private static ProblemDetails CreateConflictProblem(ConflictException conflict)
+    {
+        if (conflict.Errors.Count > 0)
+        {
+            return new ValidationProblemDetails(conflict.Errors.ToDictionary(p => p.Key, p => p.Value))
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Conflict.",
+                Detail = conflict.Message
+            };
+        }
+
+        return new ProblemDetails
+        {
+            Status = StatusCodes.Status409Conflict,
+            Title = "Conflict.",
+            Detail = conflict.Message
+        };
     }
 }

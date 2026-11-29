@@ -1,6 +1,7 @@
 import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth } from './auth/RequireAuth';
 import { Layout } from './components/Layout';
+import { AdminUsersPage } from './pages/AdminUsersPage';
 import { EmployeesPage } from './pages/EmployeesPage';
 import { LoginPage } from './pages/LoginPage';
 import { PayrollPage } from './pages/PayrollPage';
@@ -33,16 +34,24 @@ export default function App() {
             </RequireAuth>
           }
         >
-          <Route index element={<Navigate to="/employees" replace />} />
+          <Route index element={<Navigate to="/payroll" replace />} />
           <Route
             path="employees"
             element={
-              <RequireAuth hrOnly>
+              <RequireAuth roles={['HR']}>
                 <EmployeesPage />
               </RequireAuth>
             }
           />
           <Route path="payroll" element={<PayrollPage />} />
+          <Route
+            path="admin/users"
+            element={
+              <RequireAuth roles={['HR']}>
+                <AdminUsersPage />
+              </RequireAuth>
+            }
+          />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>

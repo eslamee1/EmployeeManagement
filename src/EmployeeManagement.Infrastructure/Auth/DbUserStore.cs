@@ -21,4 +21,31 @@ public sealed class DbUserStore : IUserStore
             .AsNoTracking()
             .FirstOrDefaultAsync(user => user.Username.ToLower() == normalizedUsername, cancellationToken);
     }
+
+    public async Task<AppUser?> FindByIdAsync(int id, CancellationToken cancellationToken = default)
+    {
+        return await _context.AppUsers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(user => user.Id == id, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<string>> GetRolesAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        return await _context.UserRoles
+            .AsNoTracking()
+            .Where(ur => ur.UserId == userId)
+            .Select(ur => ur.Role!.Name)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        return await _context.UserRoles
+            .AsNoTracking()
+            .Where(ur => ur.UserId == userId)
+            .SelectMany(ur => ur.Role!.RolePermissions)
+            .Select(rp => rp.Permission!.Code)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+    }
 }

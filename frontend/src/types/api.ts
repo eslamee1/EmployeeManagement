@@ -1,7 +1,5 @@
 export type EmployeeStatus = 'Active' | 'Inactive';
 
-export type UserRole = 'HR' | 'Employee';
-
 export interface LoginRequest {
   username: string;
   password: string;
@@ -11,9 +9,73 @@ export interface AuthSession {
   token: string;
   tokenType: string;
   expiresAt: string;
+  userId: number;
   username: string;
-  role: UserRole;
+  displayName: string;
+  roles: string[];
+  permissions: string[];
   employeeId: number | null;
+}
+
+export interface PermissionDto {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  module: string;
+}
+
+export interface RoleDto {
+  id: number;
+  name: string;
+  description: string;
+  isSystem: boolean;
+  permissions: PermissionDto[];
+}
+
+export interface UserListItem {
+  id: number;
+  username: string;
+  displayName: string;
+  isActive: boolean;
+  employeeId: number | null;
+  roles: string[];
+  createdAtUtc: string;
+}
+
+export interface UserDetail extends UserListItem {
+  permissions: string[];
+  updatedAtUtc: string;
+  roleDetails?: RoleDto[];
+}
+
+export interface CreateUserRequest {
+  username: string;
+  displayName: string;
+  password: string;
+  isActive: boolean;
+  employeeId: number | null;
+  roleIds: number[];
+}
+
+export interface UpdateUserRequest {
+  username: string;
+  displayName: string;
+  isActive: boolean;
+  employeeId: number | null;
+  roleIds: number[];
+  newPassword?: string | null;
+}
+
+export interface UserActivityLog {
+  id: number;
+  userId: number | null;
+  username: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  details: string;
+  createdAtUtc: string;
 }
 
 export interface Employee {

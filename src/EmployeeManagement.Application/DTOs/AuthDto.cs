@@ -6,6 +6,9 @@ public sealed record LoginResponse(
     string Token,
     string TokenType,
     DateTimeOffset ExpiresAt,
+    int UserId,
     string Username,
-    string Role,
+    string DisplayName,
+    IReadOnlyList<string> Roles,
+    IReadOnlyList<string> Permissions,
     int? EmployeeId);

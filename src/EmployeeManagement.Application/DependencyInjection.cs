@@ -1,3 +1,4 @@
+using EmployeeManagement.Application.Admin;
 using EmployeeManagement.Application.Auth;
 using EmployeeManagement.Application.Employees;
 using EmployeeManagement.Application.Interfaces;
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<IEmployeeService, EmployeeService>();
         services.AddScoped<IPayrollService, PayrollService>();
         services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IAdminService, AdminService>();
 
         return services;
     }

@@ -33,6 +33,15 @@ export function Layout() {
             <ReceiptIcon />
             {isHr ? 'Payslips' : 'My payslip'}
           </NavLink>
+          {isHr ? (
+            <NavLink
+              to="/admin/users"
+              className={({ isActive }) => (isActive ? 'nav-link is-active' : 'nav-link')}
+            >
+              <UsersIcon />
+              Admin
+            </NavLink>
+          ) : null}
         </nav>
 
         <div className="sidebar-footer">
@@ -41,8 +50,8 @@ export function Layout() {
               {session?.username.slice(0, 2).toUpperCase() ?? '??'}
             </span>
             <span>
-              <span className="user-name">{session?.username}</span>
-              <span className="user-role">{session?.role}</span>
+              <span className="user-name">{session?.displayName ?? session?.username}</span>
+              <span className="user-role">{session?.roles.join(', ')}</span>
             </span>
           </div>
           <button type="button" className="button button-ghost button-small" onClick={logout}>

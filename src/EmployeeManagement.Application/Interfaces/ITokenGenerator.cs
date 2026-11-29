@@ -5,5 +5,5 @@ namespace EmployeeManagement.Application.Interfaces;
 
 public interface ITokenGenerator
 {
-    string Generate(AppUser user, AuthOptions options, DateTimeOffset expiresAt);
+    string Generate(AppUser user, IEnumerable<string> roles, IEnumerable<string> permissions, AuthOptions options, DateTimeOffset expiresAt);
 }

@@ -2,7 +2,6 @@ using EmployeeManagement.Application.Auth;
 using EmployeeManagement.Application.DTOs;
 using EmployeeManagement.Application.Interfaces;
 using EmployeeManagement.Domain.Entities;
-using EmployeeManagement.Domain.Enums;
 using EmployeeManagement.Domain.Exceptions;
 using EmployeeManagement.Domain.Interfaces;
 using EmployeeManagement.UnitTests.Fakes;
@@ -21,7 +20,7 @@ public sealed class AuthServiceTests
         var response = await service.LoginAsync(new LoginRequest("hr", "Demo.HR.2026!"));
 
         Assert.Equal("hr", response.Username);
-        Assert.Equal("HR", response.Role);
+        Assert.Contains("HR", response.Roles);
         Assert.Null(response.EmployeeId);
         Assert.Equal("Bearer", response.TokenType);
         Assert.Equal("signed-token", response.Token);
@@ -35,7 +34,7 @@ public sealed class AuthServiceTests
 
         var response = await service.LoginAsync(new LoginRequest("emp", "Demo.Employee.2026!"));
 
-        Assert.Equal("Employee", response.Role);
+        Assert.Contains("Employee", response.Roles);
         Assert.Equal(8, response.EmployeeId);
     }
 
@@ -89,13 +88,13 @@ public sealed class AuthServiceTests
     private static AppUser HrUser()
     {
         var (hash, salt) = PasswordHasher.Hash("Demo.HR.2026!");
-        return new AppUser("hr", hash, salt, UserRole.HR, null, FixedClock.DefaultUtcNow);
+        return new AppUser("hr", "HR", hash, salt, true, null, FixedClock.DefaultUtcNow);
     }
 
     private static AppUser EmployeeUser()
     {
         var (hash, salt) = PasswordHasher.Hash("Demo.Employee.2026!");
-        return new AppUser("emp", hash, salt, UserRole.Employee, 8, FixedClock.DefaultUtcNow);
+        return new AppUser("emp", "Employee", hash, salt, true, 8, FixedClock.DefaultUtcNow);
     }
 
     private sealed class FakeUserStore : IUserStore
@@ -109,10 +108,21 @@ public sealed class AuthServiceTests
                 string.Equals(username.Trim(), _user.Username, StringComparison.OrdinalIgnoreCase)
                     ? _user
                     : null);
+
+        public Task<AppUser?> FindByIdAsync(int id, CancellationToken cancellationToken = default)
+            => Task.FromResult<AppUser?>(_user.Id == id ? _user : null);
+
+        public Task<IReadOnlyList<string>> GetRolesAsync(int userId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<string>>(_user.Username == "hr" ? new[] { "HR" } : new[] { "Employee" });
+
+        public Task<IReadOnlyList<string>> GetPermissionsAsync(int userId, CancellationToken cancellationToken = default)
+            => Task.FromResult<IReadOnlyList<string>>(_user.Username == "hr"
+                ? new[] { "employees.read", "employees.write", "payroll.read", "users.read", "users.write", "roles.read", "activity.read" }
+                : new[] { "payroll.read" });
     }
 
     private sealed class FakeTokenGenerator : ITokenGenerator
     {
-        public string Generate(AppUser user, AuthOptions options, DateTimeOffset expiresAt) => "signed-token";
+        public string Generate(AppUser user, IEnumerable<string> roles, IEnumerable<string> permissions, AuthOptions options, DateTimeOffset expiresAt) => "signed-token";
     }
 }

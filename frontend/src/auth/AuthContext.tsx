@@ -16,7 +16,7 @@ function readSession(): AuthSession | null {
     }
 
     const parsed = JSON.parse(raw) as AuthSession;
-    return parsed.token && (parsed.role === 'HR' || parsed.role === 'Employee') ? parsed : null;
+    return parsed.token && Array.isArray(parsed.roles) ? parsed : null;
   } catch {
     return null;
   }
@@ -61,15 +61,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return result;
   }, []);
 
+  const hasPermission = useCallback(
+    (permission: string) => session?.permissions.includes(permission) ?? false,
+    [session],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
       isAuthenticated: session !== null,
-      isHr: session?.role === 'HR',
+      isHr: session?.roles.includes('HR') ?? false,
+      hasPermission,
       login,
       logout,
     }),
-    [session, login, logout],
+    [session, login, logout, hasPermission],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

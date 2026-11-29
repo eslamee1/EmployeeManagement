@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using EmployeeManagement.Application.DTOs;
 using EmployeeManagement.Application.Interfaces;
-using EmployeeManagement.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -28,7 +27,7 @@ public sealed class EmployeesController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Roles = nameof(UserRole.HR))]
+    [Authorize(Roles = "HR")]
     [ProducesResponseType(typeof(PagedResult<EmployeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<PagedResult<EmployeeDto>>> GetEmployees(
@@ -40,7 +39,7 @@ public sealed class EmployeesController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
-    [Authorize(Roles = nameof(UserRole.HR))]
+    [Authorize(Roles = "HR")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<EmployeeDto>> GetEmployeeById(int id, CancellationToken cancellationToken)
@@ -50,7 +49,7 @@ public sealed class EmployeesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = nameof(UserRole.HR))]
+    [Authorize(Roles = "HR")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
@@ -63,7 +62,7 @@ public sealed class EmployeesController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Roles = nameof(UserRole.HR))]
+    [Authorize(Roles = "HR")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -78,7 +77,7 @@ public sealed class EmployeesController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Roles = nameof(UserRole.HR))]
+    [Authorize(Roles = "HR")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> DeleteEmployee(int id, CancellationToken cancellationToken)
@@ -88,7 +87,7 @@ public sealed class EmployeesController : ControllerBase
     }
 
     [HttpGet("departments")]
-    [Authorize(Roles = nameof(UserRole.HR))]
+    [Authorize(Roles = "HR")]
     [ProducesResponseType(typeof(IReadOnlyList<string>), StatusCodes.Status200OK)]
     public async Task<ActionResult<IReadOnlyList<string>>> GetDepartments(CancellationToken cancellationToken)
     {
@@ -107,7 +106,7 @@ public sealed class EmployeesController : ControllerBase
         [FromQuery] string? month,
         CancellationToken cancellationToken)
     {
-        if (!User.IsInRole(nameof(UserRole.HR)) && !OwnsEmployee(id))
+        if (!User.IsInRole("HR") && !OwnsEmployee(id))
         {
             _logger.LogWarning(
                 "Payslip access denied for {Username} to employee {EmployeeId}.",

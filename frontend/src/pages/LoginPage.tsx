@@ -41,7 +41,7 @@ export function LoginPage() {
     try {
       const session = await login({ username: form.username.trim(), password: form.password });
       const state = location.state as LoginLocationState | null;
-      navigate(state?.from ?? (session.role === 'HR' ? '/employees' : '/payroll'), { replace: true });
+      navigate(state?.from ?? (session.roles.includes('HR') ? '/employees' : '/payroll'), { replace: true });
     } catch (error) {
       if (error instanceof ApiError) {
         if (error.status === 401) {

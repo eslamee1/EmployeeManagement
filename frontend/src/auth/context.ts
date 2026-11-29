@@ -5,6 +5,7 @@ export interface AuthContextValue {
   session: AuthSession | null;
   isAuthenticated: boolean;
   isHr: boolean;
+  hasPermission: (permission: string) => boolean;
   login: (request: LoginRequest) => Promise<AuthSession>;
   logout: () => void;
 }

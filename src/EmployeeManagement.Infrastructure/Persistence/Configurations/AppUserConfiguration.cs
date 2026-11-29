@@ -1,5 +1,4 @@
 using EmployeeManagement.Domain.Entities;
-using EmployeeManagement.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -9,13 +8,7 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
 {
     public void Configure(EntityTypeBuilder<AppUser> builder)
     {
-        builder.ToTable("AppUsers", table =>
-        {
-            table.HasCheckConstraint("CK_AppUsers_Status_Role", "[Role] IN ('HR', 'Employee')");
-            table.HasCheckConstraint(
-                "CK_AppUsers_EmployeeId_Role",
-                "([Role] = 'HR' AND [EmployeeId] IS NULL) OR ([Role] = 'Employee' AND [EmployeeId] IS NOT NULL)");
-        });
+        builder.ToTable("AppUsers");
 
         builder.HasKey(user => user.Id);
 
@@ -27,6 +20,10 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
             .IsUnique()
             .HasDatabaseName("UX_AppUsers_Username");
 
+        builder.Property(user => user.DisplayName)
+            .HasMaxLength(150)
+            .IsRequired();
+
         builder.Property(user => user.PasswordHash)
             .HasMaxLength(512)
             .IsRequired();
@@ -35,11 +32,7 @@ public sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
             .HasMaxLength(512)
             .IsRequired();
 
-        builder.Property(user => user.Role)
-            .HasConversion(
-                role => role.ToString(),
-                value => Enum.Parse<UserRole>(value))
-            .HasMaxLength(20)
+        builder.Property(user => user.IsActive)
             .IsRequired();
 
         builder.Property(user => user.EmployeeId);
